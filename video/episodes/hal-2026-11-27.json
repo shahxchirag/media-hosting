@@ -74,11 +74,9 @@
    "page": "stats",
    "actions": [
     {
-     "do": "stat",
-     "row": 0,
-     "k": "Business",
-     "v": "Defence aerospace leader",
-     "at": 2.6
+     "do": "mark",
+     "target": "company",
+     "at": 3.0
     }
    ]
   },
@@ -88,98 +86,115 @@
    "caption": "The order book is about 2.5 lakh crore, so years of revenue are already lined up.",
    "actions": [
     {
-     "do": "stat",
-     "row": 1,
-     "k": "Order book",
-     "v": "≈ ₹2.5 lakh crore",
-     "tone": "good",
+     "do": "ratio_add",
+     "label": "Order book",
+     "value": "₹ 2,54,538 Cr.",
      "at": 0.6
     }
-   ]
+   ],
+   "hold": 0.5
   },
   {
    "id": "b06",
-   "say": "पिछली quarter में revenue करीब 15 percent और consolidated profit करीब 16 percent बढ़ा",
-   "caption": "Last quarter, revenue grew about 15 percent and consolidated profit about 16 percent.",
+   "say": "ROE करीब 24 percent है, ROCE 32 percent, और company लगभग debt free है",
+   "caption": "Return on equity is about 24 percent, ROCE is 32 percent, and the company is almost debt-free.",
    "actions": [
     {
-     "do": "stat",
-     "row": 2,
-     "k": "Revenue growth (Q2, YoY)",
-     "v": "≈ +15%",
-     "tone": "good",
-     "at": 0.8
+     "do": "mark",
+     "target": "ratio:ROE",
+     "at": 0.5
     },
     {
-     "do": "stat",
-     "row": 3,
-     "k": "Net profit growth (Q2, YoY)",
-     "v": "≈ +16% (consolidated)",
-     "tone": "good",
-     "at": 3.2
+     "do": "mark",
+     "target": "ratio:ROCE",
+     "at": 1.7
+    },
+    {
+     "do": "scroll",
+     "to": "pros",
+     "at": 3.0
+    },
+    {
+     "do": "mark",
+     "target": "pros:1",
+     "at": 4.4
     }
-   ]
+   ],
+   "hold": 0.4
   },
   {
    "id": "b07",
-   "say": "ROE करीब 24 percent है और debt लगभग zero",
-   "caption": "Return on equity is about 24 percent, and debt is close to zero.",
+   "say": "पिछली quarter में sales करीब 15 percent और profit करीब 16 percent बढ़ा",
+   "caption": "Last quarter, sales grew about 15 percent and profit about 16 percent.",
    "actions": [
     {
-     "do": "stat",
-     "row": 4,
-     "k": "Return on equity",
-     "v": "≈ 24%",
-     "tone": "good",
-     "at": 0.6
+     "do": "scroll",
+     "to": "quarters",
+     "at": 0.3
     },
     {
-     "do": "stat",
-     "row": 5,
-     "k": "Debt / equity",
-     "v": "≈ 0",
-     "tone": "good",
-     "at": 2.4
+     "do": "mark",
+     "target": "q:Sales:Sep 2025",
+     "at": 1.9
+    },
+    {
+     "do": "mark",
+     "target": "q:Sales:Sep 2026",
+     "at": 2.7
+    },
+    {
+     "do": "mark",
+     "target": "q:Net Profit:Sep 2025",
+     "at": 3.5
+    },
+    {
+     "do": "mark",
+     "target": "q:Net Profit:Sep 2026",
+     "at": 4.2
     }
-   ]
+   ],
+   "hold": 0.3
   },
   {
    "id": "b08",
-   "say": "हाँ, margins expectations से कम रहे थे, इसीलिए results वाले दिन stock फिसला था",
-   "caption": "Margins did miss expectations, which is why the stock slipped on results day.",
+   "say": "हाँ, operating margin 23 percent रहा, जो expectations से कम था, इसीलिए results वाले दिन stock फिसला था",
+   "caption": "Yes, the operating margin was 23 percent, below expectations, which is why the stock slipped on results day.",
    "actions": [
     {
-     "do": "stat",
-     "row": 6,
-     "k": "Margins",
-     "v": "Missed estimates",
-     "tone": "bad",
-     "at": 0.9
+     "do": "mark",
+     "target": "qrow:OPM %",
+     "at": 1.2
     }
-   ]
+   ],
+   "hold": 0.3
   },
   {
    "id": "b09",
-   "say": "valuation करीब 31 से 34 times PE है, और बड़ा trigger Tejas Mk1A की deliveries हैं",
-   "caption": "Valuation is roughly 31 to 34 times earnings, and the big trigger is Tejas Mk1A deliveries.",
+   "say": "valuation देखें तो PE करीब 35 है, और stock book value का करीब 7.7 गुना है. बड़ा trigger Tejas Mk1A की deliveries हैं",
+   "caption": "On valuation, the P/E is about 35 and the stock trades at about 7.7 times book value. The big trigger is Tejas Mk1A deliveries.",
    "actions": [
     {
-     "do": "stat",
-     "row": 7,
-     "k": "P/E",
-     "v": "≈ 31 – 34x",
-     "tone": "warn",
-     "at": 0.8
+     "do": "scroll",
+     "to": "top",
+     "at": 0.2
     },
     {
-     "do": "stat",
-     "row": 8,
-     "k": "Key trigger",
-     "v": "Tejas Mk1A deliveries",
-     "tone": "warn",
+     "do": "mark",
+     "target": "ratio:Stock P/E",
+     "at": 1.8
+    },
+    {
+     "do": "scroll",
+     "to": "pros",
      "at": 3.6
+    },
+    {
+     "do": "mark",
+     "target": "cons:0",
+     "at": 5.0
     }
-   ]
+   ],
+   "hold": 0.5
   },
   {
    "id": "b10",
@@ -759,5 +774,127 @@
     }
    ]
   }
- ]
+ ],
+ "stats": {
+  "short": "Overview",
+  "company": "Hindustan Aeronautics Ltd",
+  "price": "5,074",
+  "chg": "3.35%",
+  "date": "27 Nov",
+  "links": [
+   "BSE: 541154",
+   "NSE: HAL"
+  ],
+  "ratios": [
+   [
+    "Market Cap",
+    "₹ 3,39,336 Cr."
+   ],
+   [
+    "Current Price",
+    "₹ 5,074"
+   ],
+   [
+    "High / Low",
+    "₹ 5,150 / 3,479"
+   ],
+   [
+    "Stock P/E",
+    "35.4"
+   ],
+   [
+    "Book Value",
+    "₹ 658"
+   ],
+   [
+    "Dividend Yield",
+    "0.89 %"
+   ],
+   [
+    "ROCE",
+    "32.0 %"
+   ],
+   [
+    "ROE",
+    "24.0 %"
+   ],
+   [
+    "Face Value",
+    "₹ 5.00"
+   ]
+  ],
+  "pros": [
+   "Company has reduced debt.",
+   "Company is almost debt free.",
+   "Company has a good return on equity (ROE) track record: 3 Years ROE 26.0%",
+   "Company has been maintaining a healthy dividend payout of 31.9%"
+  ],
+  "cons": [
+   "Stock is trading at 7.71 times its book value",
+   "The company has delivered a poor sales growth of 7.78% over past five years.",
+   "Earnings include an other income of Rs.4,087 Cr.",
+   "Working capital days have increased from 153 days to 301 days"
+  ],
+  "quarters": {
+   "title": "Quarterly Results",
+   "sub": "Consolidated Figures in Rs. Crores",
+   "cols": [
+    "Sep 2025",
+    "Dec 2025",
+    "Mar 2026",
+    "Jun 2026",
+    "Sep 2026"
+   ],
+   "rows": [
+    [
+     "Sales",
+     "6,629",
+     "7,699",
+     "13,942",
+     "5,515",
+     "7,613"
+    ],
+    [
+     "Expenses",
+     "5,071",
+     "5,828",
+     "8,884",
+     "3,988",
+     "5,874"
+    ],
+    [
+     "Operating Profit",
+     "1,558",
+     "1,871",
+     "5,059",
+     "1,527",
+     "1,739"
+    ],
+    [
+     "OPM %",
+     "24%",
+     "24%",
+     "36%",
+     "28%",
+     "23%"
+    ],
+    [
+     "Other Income",
+     "895",
+     "927",
+     "1,164",
+     "912",
+     "1,085"
+    ],
+    [
+     "Net Profit",
+     "1,669",
+     "1,854",
+     "4,196",
+     "1,590",
+     "1,936"
+    ]
+   ]
+  }
+ }
 }

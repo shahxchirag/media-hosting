@@ -75,9 +75,26 @@ const TOOLNAMES = { trendline: 'Trend Line', hline: 'Horizontal Line', arrow: 'A
 const toolGroup = t => GROUPS.find(g => g.items.includes(t));
 const flyItemXY = (g, t) => [L.leftW + 8 + 100, groupXY(g)[1] - 6 + g.items.indexOf(t) * 28 + 14];
 
+
+/* ============ stats page layout (content coordinates; scrolls vertically) ============ */
+function buildLayout(st) {
+  const added = []; EP.beats.forEach(b => (b.actions || []).forEach(a => { if (a.do === 'ratio_add') added.push([a.label, a.value]); }));
+  const all = [...st.ratios, ...added], rows = Math.ceil(all.length / 3), R = { ratio: {}, pros: [], cons: [], q: {}, qrow: {}, all, added: added.map(a => a[0]) };
+  all.forEach(([k], i) => { R.ratio[k] = { x: 76 + (i % 3) * 200, y: 252 + Math.floor(i / 3) * 62, w: 190, h: 54 }; });
+  R.card = { x: 60, y: 232, w: 620, h: rows * 62 + 24 + 74 }; R.addBox = { x: 76, y: 252 + rows * 62 + 22, w: 430, h: 34 };
+  R.P0 = R.card.y + R.card.h + 24; R.prosH = 52 + Math.max((st.pros || []).length, (st.cons || []).length) * 46 + 12; (st.pros || []).forEach((_, i) => R.pros.push({ x: 74, y: R.P0 + 52 + i * 46, w: 540, h: 42 })); (st.cons || []).forEach((_, i) => R.cons.push({ x: 664, y: R.P0 + 52 + i * 46, w: 540, h: 42 }));
+  const q = st.quarters, colR = c => 520 + c * 150; R.colR = colR; R.qcard = { x: 60, y: R.P0 + R.prosH + 30, w: 1160, h: 380 }; R.scrollTo = { top: 0, pros: R.P0 - 56, quarters: R.qcard.y - 44 };
+  q.rows.forEach((row, ri) => { const y = R.qcard.y + 142 + ri * 38; R.qrow[row[0]] = { x: 76, y: y - 17, w: 1130, h: 34 }; q.cols.forEach((c, ci) => { R.q[row[0] + ':' + c] = { x: colR(ci) - 96, y: y - 16, w: 110, h: 32 }; }); });
+  
+  R.rect = key => { const [k, a, b] = key.split(':'); if (k === 'ratio') return R.ratio[a]; if (k === 'pros') return R.pros[+a]; if (k === 'cons') return R.cons[+a]; if (k === 'company') return { x: 60, y: 90, w: 560, h: 44 }; if (k === 'q') return R.q[a + ':' + b]; if (k === 'qrow') return R.qrow[a]; return null; };
+  return R;
+}
+const LAY = EP.stats ? buildLayout(EP.stats) : null;
+
 /* ============ compile episode -> objects, cursor script, events ============ */
 const WP = [];           // cursor waypoints {t,x,y}
-const EV = { clicks: [], tf: [], page: [], tools: [], fly: [], indModal: [], overlays: [], rows: [], hovers: [], removed: [], tabsHover: [] };
+const EV = { clicks: [], tf: [], page: [], tools: [], fly: [], indModal: [], overlays: [], scrolls: [], marks: [], ratioAdd: [], hovers: [], removed: [] };
+let statsScroll = 0;
 const OBJS = [], INDS = []; const WARN = [];
 let cur = { t: 0, x: 640, y: 380 }; WP.push({ ...cur });
 const travel = (a, b) => .22 + Math.hypot(a[0] - b[0], a[1] - b[1]) / 1500;
@@ -114,7 +131,9 @@ function compile() {
       if (!DRAW.has(a.do)) lastDrawTool = null;
       if (a.do === 'timeframe') { const [x, y] = tfCenter(a.to); const t = go(x, y, Ts); click(x, y, t); EV.tf.push({ t: t + .05, to: a.to }); curTF = a.to; hold(.3); return; }
       if (a.do === 'page') { const [x, y] = tabCenter(a.to); const t = go(x, y, Ts); click(x, y, t); EV.page.push({ t: t + .05, to: a.to }); curPage = a.to; hold(.3); return; }
-      if (a.do === 'stat') { const y = 196 + a.row * 46; const t = go(360, y, Ts); EV.rows.push({ t, row: a.row, k: a.k, v: a.v, tone: a.tone, id }); return; }
+      if (a.do === 'scroll') { const to = typeof a.to === 'number' ? a.to : (LAY.scrollTo[a.to] ?? 0), dur = a.dur ?? 1.1, from = statsScroll; EV.scrolls.push({ t0: Ts, t1: Ts + dur, from, to }); statsScroll = to; const t = go(640, 380, Ts + .1); hold(dur); return; }
+      if (a.do === 'mark') { const r = LAY.rect(a.target); if (!r) throw new Error('bad mark target ' + a.target); const cx = r.x + Math.min(r.w, 260) * .5, cy = L.pageY + r.y + r.h / 2 - statsScroll; const t = go(cx, cy, Ts); EV.marks.push({ t0: t, rect: r, scroll: statsScroll, t1: 1e9 }); hold(.3); return; }
+      if (a.do === 'ratio_add') { const bx = LAY.addBox; const cx = bx.x + 120, cy = L.pageY + bx.y + bx.h / 2 - statsScroll; let t = go(cx, cy, Ts); click(cx, cy, t); EV.ratioAdd.push({ t0: t + .1, t1: t + 1.3, label: a.label, value: a.value }); hold(1.3); const r = LAY.rect('ratio:' + a.label); t = go(r.x + 90, L.pageY + r.y + r.h / 2 - statsScroll, cur.t + .35); EV.marks.push({ t0: t, rect: r, scroll: statsScroll, t1: 1e9 }); hold(.3); return; }
       if (a.do === 'overlay') { EV.overlays.push({ t0: Ts, t1: a.until ? T0 + a.until : T1 + 9999, kind: a.kind }); go(640, 600, Ts + .3); return; }
       if (a.do === 'hover') { const an = anchor(tf, a.pos), [x, y] = pxOf(tf, an); const t = go(x, y, Ts); EV.hovers.push({ t0: t, t1: t + (a.dur || 1.5) }); hold(a.dur || 1.5); return; }
       if (a.do === 'indicator') {   // open modal, click row, lines draw progressively
@@ -156,6 +175,7 @@ const X0 = (tf, i) => { const v = VIEW[tf]; return L.chartX + (i - v.i0 + .5) * 
 const Yv0 = (tf, vol) => L.plotB - (vol / VIEW[tf].vm) * L.volH;
 compile();
 INDS.forEach(o => { if (o.until) { const b = TLN.beats.find(b => b.id === o.until); if (b) o.tRemove = b.start; } });
+EV.marks.forEach(m => { const nx = EV.scrolls.find(s => s.t0 > m.t0); if (nx) m.t1 = nx.t0 + .15; });
 OBJS.forEach(o => { if (o.until) { const b = TLN.beats.find(b => b.id === o.until); if (b) o.tRemove = b.start; } });
 if (WARN.length) console.warn('TIMING WARNINGS\n' + WARN.join('\n'));
 window.__warnings = WARN; window.__over = OVER;
@@ -326,12 +346,38 @@ function drawIndModal(t) {
   ['Moving Average', 'Moving Average Exponential', 'Moving Average Cross'].forEach((s, i) => { const yy = 262 + i * 40; if (i === 0 && t > m.t0 + .6) { ctx.fillStyle = TV.border; ctx.fillRect(428, yy - 18, 444, 36); } text(s, 448, yy, FONT(500, 14), TV.txt); text('ƒx', 850, yy, FONT(500, 12), TV.mut, 'center'); });
   ctx.restore();
 }
+const scrollAt = t => { let v = 0; for (const s of EV.scrolls) if (t >= s.t0) v = t >= s.t1 ? s.to : lerp(s.from, s.to, ease((t - s.t0) / (s.t1 - s.t0))); return v; };
+function card(x, y, w, h, border = '#e3e5e8') { ctx.fillStyle = '#fff'; ctx.strokeStyle = border; ctx.lineWidth = 1.2; rr(x, y, w, h, 8); ctx.fill(); ctx.stroke(); }
 function drawStats(t) {
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, L.pageY, 1280, L.pageB - L.pageY); ctx.fillStyle = '#f6f8fa'; ctx.fillRect(0, L.pageY, 1280, 70); line(0, L.pageY + 70, 1280, L.pageY + 70, '#e1e4e8', 1);
-  text(`${EP.meta.name} (${EP.meta.exchange}: ${EP.meta.symbol})`, 220, L.pageY + 30, FONT(800, 22), '#1f2328'); text('Key statistics · approximate figures from public reports, sources vary', 220, L.pageY + 54, FONT(500, 13), '#656d76');
-  const rows = EV.rows.filter(r => t >= r.t); rows.forEach((r, k) => { const y = 196 + r.row * 46, a = easeOut((t - r.t) / .35), last = k === rows.length - 1;
-    ctx.save(); ctx.globalAlpha = a; if (last) { ctx.fillStyle = '#fff8c5'; ctx.fillRect(220, y - 20, 840, 40); } line(220, y + 20, 1060, y + 20, '#e1e4e8', 1);
-    text(r.k, 236, y, FONT(500, 16), '#656d76'); const c = r.tone === 'good' ? '#1a7f37' : r.tone === 'bad' ? '#cf222e' : r.tone === 'warn' ? '#9a6700' : '#1f2328'; text(r.v, 1044, y, FONT(700, 17), c, 'right'); ctx.restore(); });
+  const st = EP.stats, sc = scrollAt(t); ctx.save(); ctx.beginPath(); ctx.rect(0, L.pageY, 1280, L.pageB - L.pageY); ctx.clip(); ctx.fillStyle = '#f1f2f4'; ctx.fillRect(0, L.pageY, 1280, L.pageB - L.pageY); ctx.translate(0, L.pageY - sc);
+  // top nav + tabs
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1280, 80); line(0, 80, 1280, 80, '#e3e5e8', 1); ctx.fillStyle = '#2bb673'; rr(60, 13, 20, 20, 4); ctx.fill(); text('Equity Data', 90, 24, FONT(800, 17), '#1f2328');
+  ['HOME', 'SCREENS', 'TOOLS'].forEach((s2, i) => text(s2, 300 + i * 80, 24, FONT(700, 12), '#4b5563')); ctx.strokeStyle = '#d5d8dd'; rr(540, 9, 300, 30, 6); ctx.stroke(); text('Search for a company', 556, 24, FONT(500, 13), '#9aa0a6'); text('LOGIN', 930, 24, FONT(700, 12), '#4b5563'); ctx.fillStyle = '#e8eaff'; rr(1010, 9, 170, 30, 6); ctx.fill(); text('GET FREE ACCOUNT', 1095, 24, FONT(700, 12), '#4f46e5', 'center');
+  ['Chart', 'Analysis', 'Peers', 'Quarters', 'Profit & Loss', 'Balance Sheet', 'Cash Flow'].forEach((s2, i) => text(s2, 250 + i * 110, 62, FONT(500, 12), '#6b7280', 'center')); text(st.short || 'Overview', 60, 62, FONT(700, 12), '#4f46e5'); line(60, 78, 60 + 90, 78, '#4f46e5', 2);
+  // header
+  text(st.company, 60, 112, FONT(800, 30), '#1f2328'); text('₹ ' + st.price, 60, 154, FONT(800, 24), '#1f2328'); text('▲ ' + st.chg, 160, 154, FONT(700, 14), '#16a34a'); text(`${st.date} · close price`, 60, 176, FONT(500, 12), '#6b7280');
+  (st.links || []).forEach((s2, i) => text(s2, 60 + i * 120, 204, FONT(500, 13), '#4f46e5')); ctx.strokeStyle = '#d5d8dd'; rr(930, 112, 160, 34, 6); ctx.stroke(); text('EXPORT TO EXCEL', 1010, 129, FONT(700, 11), '#4b5563', 'center'); ctx.fillStyle = '#5b5bd6'; rr(1104, 112, 116, 34, 6); ctx.fill(); text('+ FOLLOW', 1162, 129, FONT(700, 12), '#fff', 'center');
+  // ratios
+  card(LAY.card.x, LAY.card.y, LAY.card.w, LAY.card.h);
+  LAY.all.forEach(([k, v], i) => { const r = LAY.ratio[k]; const ad = LAY.added.includes(k) ? EV.ratioAdd.find(e => e.label === k) : null; if (ad && t < ad.t1) return; const a = ad ? easeOut((t - ad.t1) / .3) : 1;
+    ctx.save(); ctx.globalAlpha = a; text(k, r.x, r.y + 12, FONT(500, 12), '#6b7280'); text(v, r.x, r.y + 36, FONT(700, 17), '#1f2328'); ctx.restore(); });
+  const ab = LAY.addBox, add = EV.ratioAdd.find(e => t >= e.t0 && t < e.t1); text('Add ratio to table', ab.x, ab.y - 12, FONT(500, 12), '#6b7280'); ctx.strokeStyle = '#d5d8dd'; ctx.lineWidth = 1.2; rr(ab.x, ab.y, ab.w, ab.h, 6); ctx.stroke();
+  text(add ? add.label.slice(0, Math.ceil(add.label.length * clamp((t - add.t0) / .7))) : 'eg. Promoter holding', ab.x + 12, ab.y + 17, FONT(500, 13), add ? '#1f2328' : '#9aa0a6'); text('EDIT RATIOS', ab.x + ab.w + 90, ab.y + 17, FONT(700, 11), '#4f46e5', 'center');
+  // price chart card (1 year)
+  const cc = { x: 700, y: 232, w: 520, h: LAY.card.h }; card(cc.x, cc.y, cc.w, cc.h); ['1M', '6M', '1Yr', '3Yr', 'Max'].forEach((s2, i) => { if (s2 === '1Yr') { ctx.fillStyle = '#e8eaff'; rr(cc.x + 14 + i * 44, cc.y + 12, 38, 24, 5); ctx.fill(); } text(s2, cc.x + 33 + i * 44, cc.y + 24, FONT(700, 11), s2 === '1Yr' ? '#4f46e5' : '#6b7280', 'center'); });
+  const B = BARS['1D'].slice(-252), lo = Math.min(...B.map(b => b.c)) * .98, hi = Math.max(...B.map(b => b.c)) * 1.01, gx = cc.x + 20, gy = cc.y + 52, gw = cc.w - 40, gh = cc.h - 80;
+  ctx.beginPath(); B.forEach((b, i) => { const x = gx + i / (B.length - 1) * gw, y = gy + (1 - (b.c - lo) / (hi - lo)) * gh; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.strokeStyle = '#5b5bd6'; ctx.lineWidth = 1.8; ctx.stroke(); ctx.lineTo(gx + gw, gy + gh); ctx.lineTo(gx, gy + gh); ctx.closePath(); ctx.fillStyle = 'rgba(91,91,214,.12)'; ctx.fill();
+  // pros / cons
+  card(60, LAY.P0, 570, LAY.prosH, '#2bb673'); card(650, LAY.P0, 570, LAY.prosH, '#e5534b'); text('PROS', 76, LAY.P0 + 24, FONT(800, 15), '#16a34a'); text('CONS', 666, LAY.P0 + 24, FONT(800, 15), '#dc2626');
+  const wrapT = (s2, x, y, mw) => { ctx.font = FONT(500, 13.5); const ws = s2.split(' '); let ln = '', yy = y, first = true; ws.forEach(w => { const tt = ln ? ln + ' ' + w : w; if (ctx.measureText(tt).width > mw && ln) { text(ln, x, yy, FONT(500, 13.5), '#374151'); ln = w; yy += 18; } else ln = tt; }); text(ln, x, yy, FONT(500, 13.5), '#374151'); };
+  (st.pros || []).forEach((s2, i) => { text('•', 78, LAY.pros[i].y + 14, FONT(700, 16), '#16a34a'); wrapT(s2, 94, LAY.pros[i].y + 14, 520); }); (st.cons || []).forEach((s2, i) => { text('•', 668, LAY.cons[i].y + 14, FONT(700, 16), '#dc2626'); wrapT(s2, 684, LAY.cons[i].y + 14, 520); });
+  // quarterly table
+  const q = st.quarters; card(LAY.qcard.x, LAY.qcard.y, LAY.qcard.w, LAY.qcard.h); const qy = LAY.qcard.y; text(q.title, 80, qy + 36, FONT(800, 22), '#1f2328'); text(q.sub, 80, qy + 62, FONT(500, 12.5), '#6b7280');
+  q.cols.forEach((c, ci) => text(c, LAY.colR(ci), qy + 102, FONT(500, 12.5), '#6b7280', 'right')); line(76, qy + 116, 1204, qy + 116, '#e3e5e8', 1);
+  q.rows.forEach((row, ri) => { const y = qy + 142 + ri * 38, bold = ['Sales', 'Operating Profit', 'Net Profit'].includes(row[0]); text(row[0], 80, y, FONT(bold ? 700 : 500, 14), bold ? '#1f2328' : '#6b7280'); row.slice(1).forEach((v, ci) => text(v, LAY.colR(ci), y, FONT(bold ? 700 : 500, 14), '#1f2328', 'right')); line(76, y + 19, 1204, y + 19, '#f0f1f3', 1); });
+  // marker highlights
+  EV.marks.forEach(m => { if (t < m.t0 || t > m.t1) return; const a = Math.min(easeOut((t - m.t0) / .3), 1 - clamp((t - (m.t1 - .15)) / .15)), r = m.rect; ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(255,214,0,.38)'; rr(r.x - 4, r.y - 2, r.w + 8, r.h + 4, 6); ctx.fill(); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); });
+  ctx.restore();
 }
 function drawOverlay(t) {
   const o = EV.overlays.find(o => t >= o.t0 && t <= o.t1); if (!o) return; const a = easeOut((t - o.t0) / .4); ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, L.pageY, 1280, L.pageB - L.pageY);

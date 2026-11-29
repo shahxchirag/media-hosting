@@ -41,10 +41,16 @@ and `["end","@tl1"]` = price on trendline/hline `tl1` at that date. On weekly, a
 | volhl | pos(date), text (highlight a volume bar) |
 | indicator | periods[], colors[], until (moving averages via the Indicators dialog) |
 | hover | pos, dur (cursor rests on a candle, legend shows its values) |
-| stat | row, k, v, tone(good/bad/warn) (rows on the stats tab) |
+| scroll | to: `top` / `pros` / `quarters` or pixels (stats tab scrolls) |
+| mark | target: `company`, `ratio:ROE`, `pros:1`, `cons:0`, `q:Sales:Sep 2026`, `qrow:OPM %` (cursor highlights it) |
+| ratio_add | label, value (types a new ratio into the "Add ratio" box) |
 | overlay | kind: disclaimer / subscribe |
 | remove | ids[] (cursor selects and deletes) |
 Colors: red green blue orange yellow purple cyan white pink gray or any hex.
+
+## Stats tab (`"stats"` object in the episode)
+Screener-style page: `company, price, chg, date, links, ratios[[label,value]...], pros[], cons[], quarters{title,sub,cols[],rows[[label,v1..]...]}`.
+Fill it from a source you are licensed to use; figures on screen are labelled approximate.
 
 ## Guardrails
 - Draw only levels in `analyze.py` output (zones, swing points, MAs). Never invent a price.
