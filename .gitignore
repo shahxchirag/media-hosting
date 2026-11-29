@@ -1,2 +1,7 @@
 voice/*.wav
 voice/out/
+video/hal/audio/
+video/hal/narration*.wav
+video/hal/envelope.json
+video/hal/fonts/
+video/hal/*.mp4

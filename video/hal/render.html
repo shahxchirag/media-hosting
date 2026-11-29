@@ -1,0 +1,316 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>HAL video renderer</title>
+<style>
+@font-face{font-family:"Inter";font-weight:500;src:url(fonts/inter-latin-500-normal.woff2)}
+@font-face{font-family:"Inter";font-weight:700;src:url(fonts/inter-latin-700-normal.woff2)}
+@font-face{font-family:"Inter";font-weight:800;src:url(fonts/inter-latin-800-normal.woff2)}
+@font-face{font-family:"NotoDeva";font-weight:400;src:url(fonts/noto-sans-devanagari-devanagari-400-normal.woff2)}
+@font-face{font-family:"NotoDeva";font-weight:700;src:url(fonts/noto-sans-devanagari-devanagari-700-normal.woff2)}
+@font-face{font-family:"NotoDeva";font-weight:800;src:url(fonts/noto-sans-devanagari-devanagari-800-normal.woff2)}
+html,body{margin:0;background:#000}canvas{display:block}
+</style></head><body>
+<canvas id="c" width="1280" height="720"></canvas>
+<script src="data.js"></script>
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const CANDLES = DATA.candles.map(r => ({d:r[0], o:r[1], h:r[2], l:r[3], c:r[4], v:r[5]}));
+const N = CANDLES.length, TL = DATA.timeline, ENV = DATA.envelope, SMA = DATA.sma;
+const FONT = (w, s) => `${w} ${s}px Inter, NotoDeva, "DejaVu Sans", sans-serif`;
+const DEVA = (w, s) => `${w} ${s}px NotoDeva, Inter, sans-serif`;
+const COL = { bg:'#0a0f1c', panel:'#111a2e', line:'#22304d', fg:'#e8ecf6', mut:'#8d9bbd', up:'#22c58b', dn:'#ef5350',
+  res:'#ff7a45', sup:'#2ee6a6', trend:'#35c8ff', tri:'#a78bfa', amber:'#ffc83d', pink:'#ff6fb1' };
+const ch = Object.fromEntries(TL.chunks.map(c => [c.id, c]));
+const idx = d => CANDLES.findIndex(c => c.d === d);
+const clamp = (x, a=0, b=1) => Math.min(b, Math.max(a, x));
+const ease = x => { x = clamp(x); return x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3)/2; };
+const easeOut = x => 1 - Math.pow(1 - clamp(x), 3);
+const lerp = (a, b, t) => a + (b - a)*t;
+const T0 = id => ch[id].start, T1 = id => ch[id].end;
+// progress 0..1 of an animation that starts `off` seconds after chunk `id` starts and lasts `dur`
+const prog = (t, id, off, dur) => clamp((t - (T0(id) + off)) / dur);
+// visibility 0..1: fades in at start of `from` chunk, fades out around start of `to` chunk (or never if null)
+const vis = (t, from, to, fin=.35, fout=.5, offFrom=0) => {
+  const a = clamp((t - (T0(from) + offFrom)) / fin);
+  const b = to ? 1 - clamp((t - T0(to)) / fout) : 1;
+  return Math.min(a, b);
+};
+const fmt = v => Math.round(v).toLocaleString('en-IN');
+
+// ---------- chart geometry ----------
+const CH = { x:36, y:96, w:860, h:372 }, VOL = { y:476, h:58 };
+const idxMar = idx('2026-03-30');
+const VIEWS = {
+  A: { i0: N - 75, i1: N + 5 },
+  B: { i0: idxMar - 4, i1: N + 6 },
+  C: { i0: N - 90, i1: N + 11 },
+};
+function viewRange(v) {
+  let lo = 1e9, hi = 0, vm = 0;
+  for (let i = Math.max(0, Math.floor(v.i0)); i < N; i++) { lo = Math.min(lo, CANDLES[i].l); hi = Math.max(hi, CANDLES[i].h); vm = Math.max(vm, CANDLES[i].v); }
+  const pad = (hi - lo) * .10; return { ...v, lo: lo - pad*.8, hi: hi + pad*1.5, vm: Math.min(vm, 2.8e6) };
+}
+const VR = { A: viewRange(VIEWS.A), B: viewRange(VIEWS.B), C: viewRange(VIEWS.C) };
+function curView(t) {
+  const tB = T0('c14') + .2, tC = T0('c15') + .1;
+  const kab = ease((t - tB) / 2.2), kbc = ease((t - tC) / 2.0);
+  const mix = (a, b, k) => ({ i0: lerp(a.i0, b.i0, k), i1: lerp(a.i1, b.i1, k), lo: lerp(a.lo, b.lo, k), hi: lerp(a.hi, b.hi, k), vm: lerp(a.vm, b.vm, k) });
+  if (t < tC) return mix(VR.A, VR.B, kab);
+  return mix(VR.B, VR.C, kbc);
+}
+let V = VR.A;
+const X = i => CH.x + (i - V.i0 + .5) / (V.i1 - V.i0 + 1) * CH.w;
+const Y = p => CH.y + (V.hi - p) / (V.hi - V.lo) * CH.h;
+const YV = v => VOL.y + VOL.h - (v / V.vm) * VOL.h;
+const BW = () => CH.w / (V.i1 - V.i0 + 1);
+
+// ---------- drawing helpers ----------
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x+r, y); ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r); ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r); ctx.closePath(); }
+function text(s, x, y, font, color, align='left', base='alphabetic') { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = base; ctx.fillText(s, x, y); }
+function pill(s, x, y, color, fg='#0a0f1c', size=15, align='left', a=1) {
+  ctx.save(); ctx.globalAlpha *= a; ctx.font = FONT(700, size); const w = ctx.measureText(s).width + 18, h = size + 12;
+  const x0 = align === 'right' ? x - w : align === 'center' ? x - w/2 : x;
+  ctx.fillStyle = color; rr(x0, y - h/2, w, h, h/2); ctx.fill();
+  text(s, x0 + 9, y, FONT(700, size), fg, 'left', 'middle'); ctx.restore(); return w;
+}
+function lineP(x1, y1, x2, y2, p) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(lerp(x1, x2, p), lerp(y1, y2, p)); ctx.stroke(); }
+function glowLine(x1, y1, x2, y2, p, color, w=3, dash=null) {
+  if (p <= 0) return; ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round';
+  ctx.shadowColor = color; ctx.shadowBlur = 14; if (dash) ctx.setLineDash(dash); lineP(x1, y1, x2, y2, p);
+  // drawing "pen" dot at the tip while animating
+  if (p < 1) { ctx.setLineDash([]); ctx.beginPath(); ctx.fillStyle = '#fff'; ctx.arc(lerp(x1, x2, p), lerp(y1, y2, p), 5, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+function arrowHead(x1, y1, x2, y2, color, size=12) {
+  const a = Math.atan2(y2 - y1, x2 - x1); ctx.save(); ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - size*Math.cos(a - .45), y2 - size*Math.sin(a - .45)); ctx.lineTo(x2 - size*Math.cos(a + .45), y2 - size*Math.sin(a + .45)); ctx.closePath(); ctx.fill(); ctx.restore();
+}
+function label(s, x, y, color, a=1, size=15, align='left') {
+  if (a <= 0) return; ctx.save(); ctx.globalAlpha *= a; ctx.font = FONT(700, size); const w = ctx.measureText(s).width + 16;
+  const x0 = align === 'right' ? x - w : align === 'center' ? x - w/2 : x;
+  ctx.fillStyle = 'rgba(8,12,24,.88)'; rr(x0, y - size/2 - 6, w, size + 12, 6); ctx.fill();
+  ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke(); text(s, x0 + 8, y, FONT(700, size), color, 'left', 'middle'); ctx.restore();
+}
+function ring(x, y, t, color, r0=8, r1=26, period=1.1) {
+  const k = (t % period) / period; ctx.save(); ctx.strokeStyle = color; ctx.globalAlpha *= (1 - k); ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(x, y, lerp(r0, r1, k), 0, 7); ctx.stroke(); ctx.restore();
+}
+function numMarker(n, x, y, color, a=1) {
+  if (a <= 0) return; ctx.save(); ctx.globalAlpha *= a; const r = 11 * (0.6 + .4*easeOut(a));
+  ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  ctx.shadowBlur = 0; text(String(n), x, y + 1, FONT(800, 13), '#0a0f1c', 'center', 'middle'); ctx.restore();
+}
+
+// ---------- scene pieces ----------
+function drawBackground(t) {
+  ctx.fillStyle = COL.bg; ctx.fillRect(0, 0, 1280, 720);
+  const g = ctx.createRadialGradient(1000, 80, 20, 1000, 80, 700); g.addColorStop(0, 'rgba(53,120,255,.16)'); g.addColorStop(1, 'rgba(10,15,28,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 1280, 720);
+}
+function drawHeader(t) {
+  ctx.fillStyle = COL.up; rr(36, 24, 74, 44, 8); ctx.fill(); text('HAL', 73, 47, FONT(800, 26), '#06251b', 'center', 'middle');
+  text('Hindustan Aeronautics · NSE: HAL', 126, 40, FONT(700, 20), COL.fg); text('Daily chart · Setup breakdown', 126, 62, FONT(500, 14), COL.mut);
+  const blink = (Math.floor(t*1.6) % 2) === 0; ctx.fillStyle = blink ? '#ff3b4e' : '#7a1f2a'; ctx.beginPath(); ctx.arc(900, 46, 6, 0, 7); ctx.fill();
+  text('LIVE ANALYSIS', 914, 47, FONT(800, 15), COL.fg, 'left', 'middle'); text('EOD 27 Nov 2026', 1244, 47, FONT(500, 14), COL.mut, 'right', 'middle');
+}
+function drawGrid() {
+  ctx.save(); ctx.strokeStyle = 'rgba(120,140,190,.12)'; ctx.lineWidth = 1; ctx.font = FONT(500, 12);
+  const step = (V.hi - V.lo) > 1200 ? 500 : 100;
+  for (let p = Math.ceil(V.lo/step)*step; p < V.hi; p += step) { const y = Y(p); ctx.beginPath(); ctx.moveTo(CH.x, y); ctx.lineTo(CH.x + CH.w, y); ctx.stroke(); text(fmt(p), CH.x + CH.w - 4, y - 4, FONT(500, 12), COL.mut, 'right'); }
+  // month ticks
+  let last = ''; for (let i = Math.max(0, Math.ceil(V.i0)); i < N; i++) { const m = CANDLES[i].d.slice(0, 7); if (m !== last) { last = m; const x = X(i); if (x > CH.x + 20 && x < CH.x + CH.w - 30) { ctx.beginPath(); ctx.moveTo(x, CH.y); ctx.lineTo(x, VOL.y + VOL.h); ctx.stroke();
+    text(['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m.slice(5) - 1], x + 4, VOL.y + VOL.h + 16, FONT(500, 12), COL.mut); } } }
+  ctx.restore();
+}
+function drawCandles(t) {
+  const reveal = ease((t - .2) / 3.8), first = Math.max(0, Math.floor(V.i0) - 1), lastIdx = N - 1;
+  const shown = V === VR.A || t < T0('c14') ? Math.floor(lerp(first, N, reveal)) : N;
+  const bw = Math.max(1.5, BW() * .62);
+  ctx.save(); ctx.beginPath(); ctx.rect(CH.x, CH.y - 4, CH.w, CH.h + VOL.h + 14 + 8); ctx.clip();
+  for (let i = first; i < Math.min(N, shown + 1); i++) {
+    const c = CANDLES[i], x = X(i), up = c.c >= c.o, col = up ? COL.up : COL.dn;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(x, Y(c.h)); ctx.lineTo(x, Y(c.l)); ctx.stroke();
+    const y1 = Y(Math.max(c.o, c.c)), y2 = Y(Math.min(c.o, c.c)); ctx.fillRect(x - bw/2, y1, bw, Math.max(1.5, y2 - y1));
+    ctx.globalAlpha = .55; ctx.fillRect(x - bw/2, YV(Math.min(c.v, V.vm)), bw, VOL.y + VOL.h - YV(Math.min(c.v, V.vm))); ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+function drawLastPrice(t) {
+  if (t < 4.0) return; const c = CANDLES[N - 1], y = Y(c.c), a = clamp((t - 4.0) / .4);
+  ctx.save(); ctx.globalAlpha = a; ctx.setLineDash([5, 5]); ctx.strokeStyle = COL.up; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(CH.x, y); ctx.lineTo(CH.x + CH.w, y); ctx.stroke(); ctx.restore();
+  pill(fmt(c.c), CH.x + CH.w + 2, y, COL.up, '#06251b', 14, 'right', a);
+}
+function drawMAs(t) {
+  const a0 = vis(t, 'c20', 'c22', .2, .8); if (a0 <= 0 && t < T0('c20')) return;
+  const cfg = [[20, COL.trend], [50, COL.amber], [100, COL.res], [200, COL.pink]];
+  ctx.save(); ctx.beginPath(); ctx.rect(CH.x, CH.y, CH.w, CH.h); ctx.clip();
+  cfg.forEach(([k, col], j) => {
+    const p = prog(t, 'c20', .25 + j*.75, 1.7); if (p <= 0) return; const dim = t > T0('c22') ? lerp(1, .35, clamp((t - T0('c22')) / .6)) : 1;
+    const hl = (k === 20 && t > T0('c24')) ? 1 : dim; ctx.globalAlpha = hl; ctx.strokeStyle = col; ctx.lineWidth = (k === 20 && t > T0('c24')) ? 3.6 : 2.2;
+    ctx.shadowColor = col; ctx.shadowBlur = (k === 20 && t > T0('c24')) ? 14 : 6;
+    const start = Math.max(Math.ceil(V.i0), k - 1), end = start + (N - 1 - start) * p; ctx.beginPath(); let first = true;
+    for (let i = start; i <= end; i += .5) { const i0 = Math.floor(i), f = i - i0, v = SMA[k][i0] + ((SMA[k][Math.min(N-1, i0+1)] - SMA[k][i0]) * f); const x = X(i), y = Y(v); if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y); }
+    ctx.stroke(); ctx.shadowBlur = 0;
+  });
+  ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  cfg.forEach(([k, col], j) => { const pa = easeOut(prog(t, 'c20', .25 + j*.75, .6)); if (pa <= 0) return; ctx.save(); ctx.globalAlpha = pa * a0;
+    ctx.fillStyle = 'rgba(8,12,24,.88)'; rr(CH.x + 12, CH.y + 12 + j*24, 150, 21, 5); ctx.fill(); ctx.fillStyle = col; ctx.fillRect(CH.x + 20, CH.y + 20 + j*24, 16, 4);
+    text(`${k} DMA  ${fmt(SMA[k][N-1])}`, CH.x + 44, CH.y + 23 + j*24, FONT(700, 12), col, 'left', 'middle'); ctx.restore(); });
+  ctx.restore();
+}
+
+// Annotation: every item is drawn progressively, in sync with its narration chunk.
+function drawAnnotations(t) {
+  const last = CANDLES[N - 1], xL = X(N - 1), yL = Y(last.c);
+
+  // c02: pulse on today's candle
+  if (t > T0('c02') && t < T0('c05')) { ring(xL, yL, t - T0('c02'), COL.up, 8, 30); ring(xL, yL, t - T0('c02') + .55, COL.up, 8, 30); }
+  // c03: volume callout
+  { const a = vis(t, 'c03', 'c05', .3, .4); if (a > 0) { ctx.save(); ctx.globalAlpha = a;
+      const avg = CANDLES.slice(N - 21, N - 1).reduce((s, c) => s + c.v, 0) / 20, ya = YV(avg);
+      ctx.setLineDash([6, 5]); ctx.strokeStyle = COL.amber; ctx.lineWidth = 1.5; const p = prog(t, 'c03', .1, .9); lineP(CH.x, ya, CH.x + CH.w, ya, p); ctx.setLineDash([]);
+      const bx = xL, by = YV(Math.min(last.v, V.vm)); ctx.strokeStyle = COL.amber; ctx.lineWidth = 3; ctx.shadowColor = COL.amber; ctx.shadowBlur = 16; ctx.strokeRect(bx - BW()*.4, by - 2, BW()*.8, VOL.y + VOL.h - by + 2); ctx.shadowBlur = 0;
+      label(`20-day avg volume ${(avg/1e5).toFixed(1)}L`, CH.x + 8, ya - 12, COL.amber, p, 12);
+      label(`TODAY ${(last.v/1e5).toFixed(1)}L = ${(last.v/avg).toFixed(1)}x AVERAGE`, bx - 22, by - 14, COL.amber, easeOut(prog(t, 'c03', .8, .5)), 14, 'right'); ctx.restore(); } }
+  // c09: results day marker
+  { const a = vis(t, 'c09', 'c11', .3, .5); if (a > 0) { const i = idx('2026-11-12'), x = X(i); ctx.save(); ctx.globalAlpha = a; ctx.setLineDash([4, 5]); ctx.strokeStyle = COL.dn; ctx.lineWidth = 1.5;
+      lineP(x, CH.y + 6, x, VOL.y + VOL.h, prog(t, 'c09', .1, .8)); ctx.setLineDash([]); label('12 Nov: Q2 results, margins missed, stock slipped', x - 6, CH.y + 28, COL.dn, easeOut(prog(t, 'c09', .6, .5)), 13, 'right'); ctx.restore(); } }
+  // c12: bounce from 18 Nov low
+  { const a = vis(t, 'c12', 'c14', .3, .6); if (a > 0) { ctx.save(); ctx.globalAlpha = a; const i = idx('2026-11-18'), lx = X(i), ly = Y(CANDLES[i].l);
+      ring(lx, ly, t, COL.sup, 6, 22); const p = ease(prog(t, 'c12', .5, 3.2)); // curved swoosh from low to last close
+      ctx.strokeStyle = COL.sup; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.shadowColor = COL.sup; ctx.shadowBlur = 14; ctx.beginPath();
+      const steps = 40; for (let s = 0; s <= steps * p; s++) { const u = s / steps, x = lerp(lx, xL, u), y = lerp(ly, yL, u) - Math.sin(u*Math.PI) * 26; s ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); ctx.shadowBlur = 0;
+      label('18 Nov low 4,644: support bounce', lx - 10, ly + 26, COL.sup, easeOut(prog(t, 'c12', .2, .5)), 13, 'right');
+      label('+9% in 7 sessions', lerp(lx, xL, .5), lerp(ly, yL, .5) - 50, COL.sup, easeOut(prog(t, 'c12', 2.6, .5)), 17, 'center'); ctx.restore(); } }
+  // c14: big rally Mar -> Aug
+  { const a = vis(t, 'c14', 'c16', .3, .7, 1.5); if (a > 0) { ctx.save(); ctx.globalAlpha = a; const iL = idxMar, iH = idx('2026-08-17'), x1 = X(iL), y1 = Y(CANDLES[iL].l), x2 = X(iH), y2 = Y(CANDLES[iH].h);
+      const p = ease(prog(t, 'c14', 1.6, 2.6)); glowLine(x1, y1 + 10, x2 - 6, y2 - 6, p, COL.amber, 4); if (p > .97) arrowHead(x1, y1 + 10, x2 - 6, y2 - 6, COL.amber, 16);
+      label('Mar 30 low 3,479', x1 + 10, y1 + 24, COL.amber, easeOut(prog(t, 'c14', 1.2, .4)), 13);
+      label('Aug 17 high 5,150', x2 - 8, y2 - 22, COL.amber, easeOut(prog(t, 'c14', 3.8, .4)), 13, 'right');
+      label('+48% RALLY', lerp(x1, x2, .48), lerp(y1, y2, .48) - 28, COL.amber, easeOut(prog(t, 'c14', 2.4, .4)), 20, 'center'); ctx.restore(); } }
+  // c15: range box
+  { const a = vis(t, 'c15', null, .3); if (a > 0) { const iA = idx('2026-08-17'), x1 = X(iA), x2 = X(N - 1) + BW()*.6, y1 = Y(5150), y2 = Y(4550), p = ease(prog(t, 'c15', .6, 2.2));
+      const dimk = t > T0('c22') ? .5 : 1; ctx.save(); ctx.globalAlpha = a * dimk; ctx.fillStyle = 'rgba(120,140,255,.07)'; ctx.fillRect(x1, y1, (x2 - x1) * p, y2 - y1);
+      ctx.strokeStyle = 'rgba(150,170,255,.85)'; ctx.setLineDash([8, 6]); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(lerp(x1, x2, p), y1); ctx.moveTo(x1, y2); ctx.lineTo(lerp(x1, x2, p), y2); ctx.moveTo(x1, y1); ctx.lineTo(x1, lerp(y1, y2, p)); ctx.stroke(); ctx.setLineDash([]);
+      label('3-month range: 4,550 to 5,150', x1 + 10, (y1 + y2)/2 + 6, '#b7c3ff', easeOut(prog(t, 'c15', 2.2, .5)) * a, 14); ctx.restore(); } }
+  // c16: resistance zone with 4 numbered touches
+  { const a = vis(t, 'c16', null, .3); if (a > 0) { const iA = idx('2026-08-17'), x1 = X(iA) - 10, x2 = CH.x + CH.w, y1 = Y(5150), y2 = Y(5100), p = ease(prog(t, 'c16', .3, 1.4));
+      ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(255,122,69,.20)'; ctx.fillRect(x1, y1, (x2 - x1) * p, y2 - y1); glowLine(x1, y1, x2, y1, p, COL.res, 3);
+      [['2026-08-17', 5150], ['2026-09-09', 5097], ['2026-11-05', 5119], ['2026-11-27', 5148]].forEach(([d, v], k) => { const i = idx(d); numMarker(k + 1, X(i), Y(v) - 20, COL.res, prog(t, 'c16', 1.3 + k * .9, .35)); });
+      label('RESISTANCE ZONE 5,100 - 5,150', x2 - 8, y1 - 40, COL.res, easeOut(prog(t, 'c16', .9, .5)) * (1 - clamp((t - T0('c22')) / .4)), 14, 'right'); ctx.restore(); } }
+  // c17: support zone with 4 numbered touches
+  { const a = vis(t, 'c17', null, .3); if (a > 0) { const iA = idx('2026-09-16'), x1 = X(iA) - 40, x2 = CH.x + CH.w, y1 = Y(4650), y2 = Y(4550), p = ease(prog(t, 'c17', .2, 1.0));
+      ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(46,230,166,.18)'; ctx.fillRect(x1, y1, (x2 - x1) * p, y2 - y1); glowLine(x1, y2, x2, y2, p, COL.sup, 3);
+      [['2026-09-16', 4616], ['2026-09-29', 4549], ['2026-10-26', 4642], ['2026-11-18', 4644]].forEach(([d, v], k) => { const i = idx(d); numMarker(k + 1, X(i), Y(v) + 22, COL.sup, prog(t, 'c17', .9 + k * .55, .3)); });
+      label('SUPPORT ZONE 4,550 - 4,650', x2 - 8, y2 + 42, COL.sup, easeOut(prog(t, 'c17', .6, .5)), 14, 'right'); ctx.restore(); } }
+  // c18: ascending trendline through higher lows (extended to the right)
+  const tA = idx('2026-09-29'), tB = idx('2026-11-18'), pA = CANDLES[tA].l, pB = CANDLES[tB].l, slope = (pB - pA) / (tB - tA), trendAt = i => pA + slope * (i - tA);
+  { const a = vis(t, 'c18', null, .3); if (a > 0) { const iEnd = V.i1 - 1, p = ease(prog(t, 'c18', .4, 2.4)); ctx.save(); ctx.globalAlpha = a;
+      glowLine(X(tA), Y(pA) + 8, X(iEnd), Y(trendAt(iEnd)) + 8, p, COL.trend, 4); [[tA, pA], [idx('2026-10-26'), CANDLES[idx('2026-10-26')].l], [tB, pB]].forEach(([i, v], k) => { if (p > .2 + k*.3) { ctx.fillStyle = COL.trend; ctx.beginPath(); ctx.arc(X(i), Y(v) + 8, 6, 0, 7); ctx.fill(); } });
+      label('HIGHER LOWS  4,549 > 4,642 > 4,644', CH.x + CH.w - 8, Y(trendAt(iEnd)) - 24, COL.trend, easeOut(prog(t, 'c18', 2.2, .5)), 13, 'right'); ctx.restore(); } }
+  // c19: ascending triangle fill + title
+  { const a = vis(t, 'c19', 'c22', .5, .8); if (a > 0) { const iEnd = V.i1 - 1, x0 = X(tA), xe = X(iEnd), pp = ease(prog(t, 'c19', .2, 1.6)); ctx.save(); ctx.globalAlpha = a * pp * .30;
+      ctx.fillStyle = COL.tri; ctx.beginPath(); ctx.moveTo(x0, Y(5125)); ctx.lineTo(xe, Y(5125)); ctx.lineTo(xe, Y(trendAt(iEnd)) + 8); ctx.lineTo(x0, Y(pA) + 8); ctx.closePath(); ctx.fill(); ctx.restore();
+      ctx.save(); ctx.globalAlpha = a; const pulse = 1 + .05 * Math.sin(t * 6); const cx = lerp(x0, xe, .55), cy = Y(4900); ctx.translate(cx, cy); ctx.scale(pulse, pulse);
+      pill('ASCENDING TRIANGLE', 0, 0, COL.tri, '#12082e', 20, 'center', easeOut(prog(t, 'c19', 1.0, .5))); ctx.restore(); } }
+  // c22: trigger level + chevrons
+  { const a = vis(t, 'c22', 'c25', .3, .5); if (a > 0) { const y = Y(5150), x2 = CH.x + CH.w, p = ease(prog(t, 'c22', .2, 1.0)); ctx.save(); ctx.globalAlpha = a; glowLine(CH.x + CH.w * .45, y, x2, y, p, '#fff', 3, [10, 6]);
+      const ta = 1 - clamp((t - T0('c23')) / .4); const k = (t * 1.4) % 1; for (let j = 0; j < 3; j++) { const u = (k + j / 3) % 1, x = X(N + 3), yy = Y(5150) - 8 - u * 50; ctx.globalAlpha = a * ta * (1 - u) * easeOut(prog(t, 'c22', 1.0, .4)); ctx.strokeStyle = COL.up; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - 14, yy + 10); ctx.lineTo(x, yy - 4); ctx.lineTo(x + 14, yy + 10); ctx.stroke(); }
+      ctx.globalAlpha = a * ta; label('TRIGGER: DAILY CLOSE ABOVE 5,150', CH.x + CH.w - 8, y - 34, COL.up, easeOut(prog(t, 'c22', .8, .5)), 15, 'right'); ctx.restore(); } }
+  // c23: upper-wick callout
+  { const a = vis(t, 'c23', 'c25', .3, .5); if (a > 0) { ctx.save(); ctx.globalAlpha = a; const x = xL, y1 = Y(last.h), y2 = Y(last.c); ctx.strokeStyle = COL.amber; ctx.lineWidth = 3; ctx.shadowColor = COL.amber; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.ellipse(x, (y1 + y2) / 2, 12, Math.max(12, (y2 - y1) / 2 + 8), 0, 0, Math.PI * 2 * ease(prog(t, 'c23', .3, .9))); ctx.stroke(); ctx.shadowBlur = 0;
+      const p = ease(prog(t, 'c23', 1.0, .6)); ctx.strokeStyle = COL.amber; ctx.lineWidth = 2; lineP(x - 14, y1 + 8, x - 90, y1 + 62, p);
+      label('Long upper wick: sellers are still active', x - 82, y1 + 66, COL.amber, easeOut(prog(t, 'c23', 1.4, .5)), 14, 'right'); label('Wait for a CLOSE above 5,150', x - 82, y1 + 96, COL.fg, easeOut(prog(t, 'c23', 3.2, .5)), 14, 'right'); ctx.restore(); } }
+  // c24: invalidation
+  { const a = vis(t, 'c24', 'c25', .3, .5); if (a > 0) { const y = Y(4550), x2 = CH.x + CH.w; ctx.save(); ctx.globalAlpha = a; glowLine(CH.x + 120, y, x2, y, ease(prog(t, 'c24', .3, 1.0)), COL.dn, 4, [12, 6]);
+      ring(X(N - 1), Y(SMA[20][N - 1]), t, COL.trend, 6, 26); label('20-DMA ' + fmt(SMA[20][N - 1]), X(N - 1) - 10, Y(SMA[20][N - 1]) + 26, COL.trend, easeOut(prog(t, 'c24', .3, .4)), 13, 'right');
+      label('BREAK BELOW 4,550 = SETUP FAILS', x2 - 250, y + 36, COL.dn, easeOut(prog(t, 'c24', 1.3, .5)), 15, 'right'); ctx.restore(); } }
+}
+
+// ---------- right panel ----------
+const PANELS = [
+  { id: 'quote', from: 'c01', to: 'c05', title: 'TODAY', color: COL.up },
+  { id: 'fund', from: 'c05', to: 'c11', title: 'FUNDAMENTALS', color: COL.amber, foot: 'Approx. figures from public reports; sources vary' },
+  { id: 'why', from: 'c11', to: 'c14', title: 'WHY NOW?', color: COL.pink },
+  { id: 'tech', from: 'c14', to: 'c25', title: 'TECHNICAL CHECKLIST', color: COL.trend },
+];
+const ROWS = {
+  fund: [
+    ['c05', 'Business', "Defence aerospace leader", COL.fg],
+    ['c06', 'Order book', '≈ ₹2.55 lakh crore', COL.up],
+    ['c07', 'Revenue (Q2)', '≈ +15% YoY', COL.up], ['c07', 'Net profit (Q2)', '≈ +16% YoY (consol.)', COL.up],
+    ['c08', 'ROE', '≈ 24%', COL.up], ['c08', 'Debt / Equity', '≈ 0', COL.up],
+    ['c09', 'Margins', 'Missed estimates, stock fell on results day', COL.dn],
+    ['c10', 'P/E', '≈ 31 - 34x', COL.amber], ['c10', 'Key trigger', 'Tejas Mk1A deliveries', COL.amber],
+  ],
+  why: [
+    ['c12', '18 Nov', 'Bounced from 4,644 support', COL.sup], ['c12', 'Since then', '+9% in 7 sessions', COL.sup],
+    ['c13', 'Sector', 'Broad defence-stock buying (reports)', COL.amber], ['c13', 'Hope', 'Large order book & new orders', COL.amber],
+    ['c13', '27 Nov', 'Volume 3x average', COL.up],
+  ],
+  tech: [
+    ['c14', 'Rally', '+48% (Mar 30 to Aug 17)', COL.amber], ['c15', 'Base', '3-month range 4,550 - 5,150', '#b7c3ff'],
+    ['c16', 'Resistance', 'Zone 5,100 - 5,150 · 4 touches', COL.res], ['c17', 'Support', 'Zone 4,550 - 4,650 · 4 touches', COL.sup],
+    ['c18', 'Higher lows', '4,549 > 4,642 > 4,644', COL.trend], ['c19', 'Pattern', 'Ascending triangle', COL.tri],
+    ['c20', 'Trend', 'Price above 20/50/100/200 DMA', COL.up], ['c20', 'RSI (14)', `${DATA.rsi}: strong, not overbought`, COL.up],
+    ['c22', 'TRIGGER', 'Daily close > 5,150', COL.up], ['c24', 'INVALID', 'Break below 4,550', COL.dn],
+  ],
+};
+function drawPanel(t) {
+  const P = PANELS.find(p => t >= T0(p.from) - .05 && t < T0(p.to) + .5); if (!P) return;
+  const fadeIn = easeOut((t - T0(P.from)) / .5), fadeOut = 1 - clamp((t - T0(P.to)) / .5), a = Math.min(fadeIn, fadeOut), x = 920, y = 96, w = 324, h = 438;
+  ctx.save(); ctx.globalAlpha = a; ctx.translate((1 - easeOut(fadeIn)) * 30, 0);
+  ctx.fillStyle = 'rgba(17,26,46,.92)'; rr(x, y, w, h, 12); ctx.fill(); ctx.strokeStyle = P.color; ctx.lineWidth = 2; ctx.stroke();
+  text(P.title, x + 18, y + 28, FONT(800, 16), P.color);
+  if (P.id === 'quote') {
+    const c = CANDLES[N - 1], pc = CANDLES[N - 2], ch_ = c.c - pc.c, k = easeOut((t - .6) / 1.8), px = pc.c + (c.c - pc.c) * 0 + ch_ * k;
+    text('₹' + fmt(lerp(pc.c, c.c, k)), x + 18, y + 90, FONT(800, 52), COL.fg);
+    pill(`▲ ${ch_.toFixed(0)}  (+${(ch_ / pc.c * 100).toFixed(2)}%)`, x + 18, y + 128, COL.up, '#06251b', 18, 'left', k);
+    const rows = [['Open', fmt(c.o)], ['High', fmt(c.h)], ['Low', fmt(c.l)], ['Volume', (c.v / 1e5).toFixed(1) + ' lakh'], ['52W high', '5,150'], ['52W low', '3,479']];
+    rows.forEach(([k2, v], i) => { const aa = easeOut((t - (1.2 + i * .35)) / .4); ctx.save(); ctx.globalAlpha *= aa; text(k2, x + 18, y + 184 + i * 38, FONT(500, 16), COL.mut); text(v, x + w - 18, y + 184 + i * 38, FONT(700, 18), COL.fg, 'right'); ctx.restore(); });
+  } else {
+    const rows = ROWS[P.id].filter(r => t >= T0(r[0]) - .05), RH = P.id === 'tech' ? 38 : 47, tight = P.id === 'tech'; let yy = y + 44;
+    rows.forEach(([cid, k, v, col]) => { const aa = easeOut((t - T0(cid)) / .45); ctx.save(); ctx.globalAlpha *= aa; ctx.translate(0, (1 - aa) * 14);
+      const big = k === 'TRIGGER' || k === 'INVALID'; if (big) { ctx.fillStyle = col === COL.up ? 'rgba(34,197,139,.16)' : 'rgba(239,83,80,.16)'; rr(x + 10, yy - 4, w - 20, tight ? 36 : 44, 8); ctx.fill(); }
+      text(k, x + 18, yy + 10, FONT(700, 11), COL.mut); wrap(v, x + 18, yy + (tight ? 26 : 31), w - 36, FONT(700, big ? 16 : tight ? 14 : 15), col, 18); ctx.restore(); yy += RH; });
+    if (P.foot) text(P.foot, x + 18, y + h - 14, FONT(500, 11), COL.mut);
+  }
+  ctx.restore();
+}
+function wrap(s, x, y, maxW, font, color, lh) { ctx.font = font; const words = s.split(' '); let line = '', yy = y; words.forEach(w => { const test = line ? line + ' ' + w : w; if (ctx.measureText(test).width > maxW && line) { text(line, x, yy, font, color); line = w; yy += lh; } else line = test; }); text(line, x, yy, font, color); }
+
+// ---------- caption + audio bars + footer ----------
+function drawCaption(t) {
+  const c = TL.chunks.find(c => t >= c.start - .02 && t < c.end + .15); if (!c) return;
+  const a = Math.min(easeOut((t - c.start) / .25), 1 - clamp((t - c.end) / .15)); const x = 36, y = 556, w = 1208, h = 118;
+  ctx.save(); ctx.fillStyle = 'rgba(14,22,40,.94)'; rr(x, y, w, h, 14); ctx.fill(); ctx.strokeStyle = COL.line; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+  // audio-reactive bars
+  const e = ENV[Math.min(ENV.length - 1, Math.floor(t * 25))] || 0;
+  for (let i = 0; i < 7; i++) { const hh = 10 + (e * 52) * (.5 + .5 * Math.abs(Math.sin(t * 9 + i * 1.7))); ctx.fillStyle = i % 2 ? COL.up : COL.trend; rr(x + 22 + i * 12, y + h / 2 - hh / 2, 7, hh, 3); ctx.fill(); }
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(0, (1 - a) * 8); ctx.font = DEVA(700, 36); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const maxW = w - 130, words = c.text.split(' '), lines = []; let line = ''; words.forEach(wd => { const tt = line ? line + ' ' + wd : wd; if (ctx.measureText(tt).width > maxW && line) { lines.push(line); line = wd; } else line = tt; }); lines.push(line);
+  const lh = 48, y0 = y + h / 2 - (lines.length - 1) * lh / 2; ctx.fillStyle = COL.fg; lines.forEach((ln, i) => { ctx.textAlign = 'left'; ctx.fillText(ln, x + 118, y0 + i * lh); }); ctx.restore();
+}
+function drawFooter() { text('Educational analysis only, not investment advice. Data: Yahoo Finance (EOD). Fundamentals approximate; sources vary.', 36, 698, FONT(500, 12), COL.mut); text('Investonks', 1244, 698, FONT(800, 14), COL.amber, 'right'); }
+function drawOverlay(t) {
+  const aD = vis(t, 'c25', 'c26', .5, .4);
+  if (aD > 0) { ctx.save(); ctx.globalAlpha = aD; ctx.fillStyle = 'rgba(6,10,20,.82)'; ctx.fillRect(0, 0, 1280, 556);
+    ctx.fillStyle = COL.panel; rr(250, 150, 780, 250, 18); ctx.fill(); ctx.strokeStyle = COL.amber; ctx.lineWidth = 3; ctx.stroke();
+    text('⚠  EDUCATIONAL ANALYSIS', 640, 215, FONT(800, 38), COL.amber, 'center', 'middle'); text('NOT INVESTMENT ADVICE', 640, 262, FONT(800, 38), COL.fg, 'center', 'middle');
+    text('Do your own research. Markets carry risk.', 640, 322, FONT(500, 20), COL.mut, 'center', 'middle'); text('Data: Yahoo Finance (EOD 27 Nov 2026). Fundamentals approx. from public reports.', 640, 354, FONT(500, 15), COL.mut, 'center', 'middle'); ctx.restore(); }
+  const aS = vis(t, 'c26', null, .5);
+  if (aS > 0) { ctx.save(); ctx.globalAlpha = aS; ctx.fillStyle = 'rgba(6,10,20,.86)'; ctx.fillRect(0, 0, 1280, 556); const bob = 1 + .04 * Math.sin(t * 7);
+    ctx.translate(640, 270); ctx.scale(bob, bob); ctx.fillStyle = '#ff2d3d'; rr(-250, -80, 500, 160, 24); ctx.fill(); text('SUBSCRIBE', 0, -14, FONT(800, 56), '#fff', 'center', 'middle'); text('Investonks · daily market wrap', 0, 36, FONT(700, 22), '#ffe4e7', 'center', 'middle'); ctx.restore(); }
+}
+
+// ---------- main ----------
+function render(t) {
+  V = curView(t); drawBackground(t); drawHeader(t);
+  ctx.fillStyle = 'rgba(17,26,46,.55)'; rr(CH.x - 6, CH.y - 6, CH.w + 12, CH.h + VOL.h + 40, 10); ctx.fill();
+  drawGrid(); drawCandles(t); drawMAs(t); drawLastPrice(t); drawAnnotations(t); drawPanel(t); drawCaption(t); drawFooter(); drawOverlay(t);
+}
+window.TOTAL = TL.total;
+window.renderAt = async t => { render(t); };
+window.fontsReady = document.fonts.load('700 36px NotoDeva', 'नमस्ते').then(() => Promise.all([document.fonts.load('700 16px Inter', 'A'), document.fonts.load('800 16px Inter', 'A'), document.fonts.load('500 16px Inter', 'A')]));
+</script></body></html>
