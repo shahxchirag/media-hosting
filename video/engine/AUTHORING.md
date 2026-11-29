@@ -17,7 +17,7 @@ Needs: Python env with `pocket-tts scipy cmudict`, Node + Playwright (Chromium),
 ```
 **say**: Hindi in Devanagari, English words and numbers in Latin letters. The converter spells English in Devanagari (glossary.json overrides) and
 speaks numbers in English, rounded (4,644 -> "forty six fifty"). Write the number you want spoken ("5100", not "5074").
-**caption**: English subtitle. **tf**: `1D` or `1W` (cursor clicks the button when it changes). **page**: `chart` or `stats` (cursor switches tabs).
+**caption**: Hinglish subtitle in Roman script (Hindi words in Roman letters, English terms as-is), same meaning as `say`. Keep under ~170 characters (auto-shrinks to 2 lines). **tf**: `1D` or `1W` (cursor clicks the button when it changes). **page**: `chart` or `stats` (cursor switches tabs).
 **hold**: extra seconds after speech. The engine also auto-extends beats so the cursor work always fits.
 Each action has `at` (seconds into the beat when the mouse goes down). Objects only show on the timeframe they were drawn on (or `tfs`).
 `until:"b17"` hides an object from the start of that beat (declutter).
@@ -44,6 +44,10 @@ and `["end","@tl1"]` = price on trendline/hline `tl1` at that date. On weekly, a
 | scroll | to: `top` / `pros` / `quarters` or pixels (stats tab scrolls) |
 | mark | target: `company`, `ratio:ROE`, `pros:1`, `cons:0`, `q:Sales:Sep 2026`, `qrow:OPM %` (cursor highlights it) |
 | ratio_add | label, value (types a new ratio into the "Add ratio" box) |
+| unmark | clears current stats-page highlights |
+| lesson | title, text, dur (a "Learn" card; shown to the end of the beat) |
+| overlay chain | title, steps[{beat,at,title,sub}], note, until:"b24" (flow diagram, steps appear as narrated) |
+| overlay recap | title, steps[{beat,at,text}], until (end-of-video takeaways) |
 | overlay | kind: disclaimer / subscribe |
 | remove | ids[] (cursor selects and deletes) |
 Colors: red green blue orange yellow purple cyan white pink gray or any hex.
@@ -56,3 +60,11 @@ Fill it from a source you are licensed to use; figures on screen are labelled ap
 - Draw only levels in `analyze.py` output (zones, swing points, MAs). Never invent a price.
 - Keep fundamentals approximate and labelled; sources differ.
 - Keep the disclaimer beat. Educational framing; no buy/sell calls or price targets.
+
+## Content rules (what makes it worth watching)
+- Hook in the first 10s: promise 3 things the viewer will learn. End with a recap card of those 3 and a teaser for tomorrow.
+- Every number needs its "so what": say what it means for the business, not just the figure (order book / sales = years of visibility; other income vs operating profit = earnings quality; PE + growth = rule of 72).
+- Teach one concept per section with a Learn card: smart money / volume footprints, priced-in, FOMO, trapped buyers (supply), compression, risk management.
+- Macro: connect world -> India budget/rates -> orders -> deliveries -> profit -> stock. Use only facts you can source; show sources on the diagram.
+- Chart psychology: explain who is buying/selling and why at each level, not just where the line is.
+- Always end with a trigger AND an invalidation level, and the disclaimer.

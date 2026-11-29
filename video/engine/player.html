@@ -93,7 +93,7 @@ const LAY = EP.stats ? buildLayout(EP.stats) : null;
 
 /* ============ compile episode -> objects, cursor script, events ============ */
 const WP = [];           // cursor waypoints {t,x,y}
-const EV = { clicks: [], tf: [], page: [], tools: [], fly: [], indModal: [], overlays: [], scrolls: [], marks: [], ratioAdd: [], hovers: [], removed: [] };
+const EV = { clicks: [], tf: [], page: [], tools: [], fly: [], indModal: [], overlays: [], lessons: [], scrolls: [], marks: [], ratioAdd: [], hovers: [], removed: [] };
 let statsScroll = 0;
 const OBJS = [], INDS = []; const WARN = [];
 let cur = { t: 0, x: 640, y: 380 }; WP.push({ ...cur });
@@ -134,7 +134,10 @@ function compile() {
       if (a.do === 'scroll') { const to = typeof a.to === 'number' ? a.to : (LAY.scrollTo[a.to] ?? 0), dur = a.dur ?? 1.1, from = statsScroll; EV.scrolls.push({ t0: Ts, t1: Ts + dur, from, to }); statsScroll = to; const t = go(640, 380, Ts + .1); hold(dur); return; }
       if (a.do === 'mark') { const r = LAY.rect(a.target); if (!r) throw new Error('bad mark target ' + a.target); const cx = r.x + Math.min(r.w, 260) * .5, cy = L.pageY + r.y + r.h / 2 - statsScroll; const t = go(cx, cy, Ts); EV.marks.push({ t0: t, rect: r, scroll: statsScroll, t1: 1e9 }); hold(.3); return; }
       if (a.do === 'ratio_add') { const bx = LAY.addBox; const cx = bx.x + 120, cy = L.pageY + bx.y + bx.h / 2 - statsScroll; let t = go(cx, cy, Ts); click(cx, cy, t); EV.ratioAdd.push({ t0: t + .1, t1: t + 1.3, label: a.label, value: a.value }); hold(1.3); const r = LAY.rect('ratio:' + a.label); t = go(r.x + 90, L.pageY + r.y + r.h / 2 - statsScroll, cur.t + .35); EV.marks.push({ t0: t, rect: r, scroll: statsScroll, t1: 1e9 }); hold(.3); return; }
-      if (a.do === 'overlay') { EV.overlays.push({ t0: Ts, t1: a.until ? T0 + a.until : T1 + 9999, kind: a.kind }); go(640, 600, Ts + .3); return; }
+      if (a.do === 'overlay') { const bt = id2 => beatT[id2] ? beatT[id2].start : 1e9; const t1 = typeof a.until === 'string' ? bt(a.until) : (a.until ? T0 + a.until : 1e9);
+        EV.overlays.push({ t0: Ts, t1, kind: a.kind, title: a.title, steps: (a.steps || a.bullets || []).map(st => ({ ...st, t: bt(st.beat) + st.at })), note: a.note }); go(640, 640, Ts + .3); return; }
+      if (a.do === 'lesson') { EV.lessons.push({ t0: Ts, t1: a.dur ? Ts + a.dur : T1, title: a.title, text: a.text }); return; }
+      if (a.do === 'unmark') { EV.marks.forEach(m => { if (m.t0 <= Ts && m.t1 > Ts) m.t1 = Ts + .15; }); return; }
       if (a.do === 'hover') { const an = anchor(tf, a.pos), [x, y] = pxOf(tf, an); const t = go(x, y, Ts); EV.hovers.push({ t0: t, t1: t + (a.dur || 1.5) }); hold(a.dur || 1.5); return; }
       if (a.do === 'indicator') {   // open modal, click row, lines draw progressively
         const gp = indCenter(); let t = go(gp[0], gp[1], Ts); click(gp[0], gp[1], t); const mt0 = t + .05;
@@ -175,7 +178,7 @@ const X0 = (tf, i) => { const v = VIEW[tf]; return L.chartX + (i - v.i0 + .5) * 
 const Yv0 = (tf, vol) => L.plotB - (vol / VIEW[tf].vm) * L.volH;
 compile();
 INDS.forEach(o => { if (o.until) { const b = TLN.beats.find(b => b.id === o.until); if (b) o.tRemove = b.start; } });
-EV.marks.forEach(m => { const nx = EV.scrolls.find(s => s.t0 > m.t0); if (nx) m.t1 = nx.t0 + .15; });
+EV.marks.forEach(m => { const nx = EV.scrolls.find(s => s.t0 > m.t0); if (nx) m.t1 = Math.min(m.t1, nx.t0 + .15); });
 OBJS.forEach(o => { if (o.until) { const b = TLN.beats.find(b => b.id === o.until); if (b) o.tRemove = b.start; } });
 if (WARN.length) console.warn('TIMING WARNINGS\n' + WARN.join('\n'));
 window.__warnings = WARN; window.__over = OVER;
@@ -379,19 +382,35 @@ function drawStats(t) {
   EV.marks.forEach(m => { if (t < m.t0 || t > m.t1) return; const a = Math.min(easeOut((t - m.t0) / .3), 1 - clamp((t - (m.t1 - .15)) / .15)), r = m.rect; ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(255,214,0,.38)'; rr(r.x - 4, r.y - 2, r.w + 8, r.h + 4, 6); ctx.fill(); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); });
   ctx.restore();
 }
+function wrapLines(str, font, maxW) { ctx.font = font; const out = []; let ln = ''; str.split(' ').forEach(w => { const tt = ln ? ln + ' ' + w : w; if (ctx.measureText(tt).width > maxW && ln) { out.push(ln); ln = w; } else ln = tt; }); out.push(ln); return out; }
 function drawOverlay(t) {
-  const o = EV.overlays.find(o => t >= o.t0 && t <= o.t1); if (!o) return; const a = easeOut((t - o.t0) / .4); ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, L.pageY, 1280, L.pageB - L.pageY);
-  if (o.kind === 'disclaimer') { ctx.fillStyle = '#1e222d'; ctx.strokeStyle = TV.border; rr(290, 190, 700, 260, 10); ctx.fill(); ctx.stroke(); text('Educational purpose only', 640, 262, FONT(800, 36), '#fff', 'center'); text('Not investment advice', 640, 312, FONT(800, 36), '#f5b942', 'center');
-    text('Do your own research. Markets carry risk.', 640, 370, FONT(500, 18), TV.txt, 'center'); text('Data: Yahoo Finance (EOD). Fundamentals approximate; sources vary.', 640, 402, FONT(500, 14), TV.mut, 'center'); }
-  else { const bob = 1 + .03 * Math.sin(t * 6); ctx.translate(640, 340); ctx.scale(bob, bob); ctx.fillStyle = '#ff0033'; rr(-230, -70, 460, 140, 16); ctx.fill(); text('SUBSCRIBE', 0, -14, FONT(800, 52), '#fff', 'center'); text(`${EP.meta.channel} · daily market wrap`, 0, 38, FONT(700, 20), '#ffd9de', 'center'); }
-  ctx.restore();
+  EV.overlays.forEach(o => { if (t < o.t0 || t > o.t1) return; const a = Math.min(easeOut((t - o.t0) / .4), 1 - clamp((t - (o.t1 - .3)) / .3)); ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = o.kind === 'chain' ? 'rgba(8,10,18,.9)' : 'rgba(0,0,0,.6)'; ctx.fillRect(0, L.pageY, 1280, L.pageB - L.pageY);
+    if (o.kind === 'disclaimer') { ctx.fillStyle = '#1e222d'; ctx.strokeStyle = TV.border; rr(290, 190, 700, 260, 10); ctx.fill(); ctx.stroke(); text('Educational purpose only', 640, 262, FONT(800, 36), '#fff', 'center'); text('Not investment advice', 640, 312, FONT(800, 36), '#f5b942', 'center');
+      text('Do your own research. Markets carry risk.', 640, 370, FONT(500, 18), TV.txt, 'center'); text('Data: Yahoo Finance (EOD). Fundamentals approximate; sources vary.', 640, 402, FONT(500, 14), TV.mut, 'center'); }
+    else if (o.kind === 'subscribe') { const bob = 1 + .03 * Math.sin(t * 6); ctx.translate(640, 340); ctx.scale(bob, bob); ctx.fillStyle = '#ff0033'; rr(-230, -70, 460, 140, 16); ctx.fill(); text('SUBSCRIBE', 0, -14, FONT(800, 52), '#fff', 'center'); text(`${EP.meta.channel} · daily market wrap`, 0, 38, FONT(700, 20), '#ffd9de', 'center'); }
+    else if (o.kind === 'chain') { text(o.title || 'How it connects', 640, 142, FONT(800, 26), '#fff', 'center'); const n = o.steps.length, bwid = 176, gap = Math.floor((1180 - n * bwid) / (n - 1)), x0 = 50, y0 = 200, h = 210;
+      o.steps.forEach((st, k) => { const sa = easeOut((t - st.t) / .4); if (sa <= 0) return; const x = x0 + k * (bwid + gap), latest = !(o.steps[k + 1] && t >= o.steps[k + 1].t); ctx.save(); ctx.globalAlpha *= sa; ctx.translate(0, (1 - sa) * 16);
+        if (k > 0) { line(x - gap + 4, y0 + h / 2, x - 6, y0 + h / 2, '#5b8cff', 2); ctx.fillStyle = '#5b8cff'; ctx.beginPath(); ctx.moveTo(x - 4, y0 + h / 2); ctx.lineTo(x - 12, y0 + h / 2 - 5); ctx.lineTo(x - 12, y0 + h / 2 + 5); ctx.closePath(); ctx.fill(); }
+        ctx.fillStyle = '#1e222d'; ctx.strokeStyle = latest ? '#2962ff' : TV.border; ctx.lineWidth = latest ? 2.5 : 1.2; rr(x, y0, bwid, h, 10); ctx.fill(); ctx.stroke(); ctx.fillStyle = latest ? '#2962ff' : '#363a45'; ctx.beginPath(); ctx.arc(x + 20, y0 + 24, 12, 0, 7); ctx.fill(); text(String(k + 1), x + 20, y0 + 25, FONT(800, 13), '#fff', 'center');
+        wrapLines(st.t1 || st.title || '', FONT(800, 15), bwid - 24).forEach((ln, i2) => text(ln, x + 12, y0 + 58 + i2 * 20, FONT(800, 15), '#fff')); wrapLines(st.sub || '', FONT(500, 12.5), bwid - 24).slice(0, 6).forEach((ln, i2) => text(ln, x + 12, y0 + 108 + i2 * 17, FONT(500, 12.5), '#aab0bd')); ctx.restore(); });
+      if (o.note) text(o.note, 640, 470, FONT(500, 12), TV.mut, 'center'); }
+    else if (o.kind === 'recap') { ctx.fillStyle = '#1e222d'; ctx.strokeStyle = '#2962ff'; ctx.lineWidth = 2; rr(240, 110, 800, 420, 14); ctx.fill(); ctx.stroke(); text(o.title || "Today's 3 takeaways", 640, 156, FONT(800, 30), '#fff', 'center');
+      o.steps.forEach((st, k) => { const sa = easeOut((t - st.t) / .4); if (sa <= 0) return; ctx.save(); ctx.globalAlpha *= sa; ctx.translate((1 - sa) * 24, 0); const y = 220 + k * 100; ctx.fillStyle = '#2962ff'; ctx.beginPath(); ctx.arc(290, y, 18, 0, 7); ctx.fill(); text(String(k + 1), 290, y + 1, FONT(800, 18), '#fff', 'center');
+        wrapLines(st.text, FONT(700, 19), 650).forEach((ln, i2) => text(ln, 326, y - 10 + i2 * 26, FONT(700, 19), '#fff')); ctx.restore(); }); }
+    ctx.restore(); });
+}
+function drawLessons(t) {
+  const onStats = pageAtTime(t) === 'stats';
+  EV.lessons.forEach(l => { if (t < l.t0 || t > l.t1) return; if (EV.overlays.some(o => o.kind === 'chain' && t >= o.t0 && t <= o.t1)) return; const a = Math.min(easeOut((t - l.t0) / .35), 1 - clamp((t - (l.t1 - .3)) / .3)); const w = 440, lines = wrapLines(l.text, FONT(500, 13), w - 40), h = 44 + lines.length * 18 + 8;
+    const x = (onStats ? 640 : 705) - w / 2, y = onStats ? L.pageB - h - 14 : L.chartY + 8; ctx.save(); ctx.globalAlpha = a; ctx.translate(0, (1 - a) * (onStats ? 14 : -14)); ctx.fillStyle = '#1e222d'; ctx.strokeStyle = TV.border; ctx.lineWidth = 1; rr(x, y, w, h, 8); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#2962ff'; ctx.fillRect(x, y + 6, 4, h - 12);
+    text('💡  ' + l.title, x + 18, y + 20, FONT(800, 14), '#ffd24a'); lines.forEach((ln, i2) => text(ln, x + 18, y + 44 + i2 * 18, FONT(500, 13), '#e6e8ee')); ctx.restore(); });
 }
 function drawCaption(t) {
   ctx.fillStyle = '#0b0e14'; ctx.fillRect(0, L.pageB, 1280, 72);
   const b = TLN.beats.find(b => t >= b.start - .05 && t < b.end); if (!b) return; const beat = EP.beats.find(x => x.id === b.id); if (!beat || !beat.caption) return;
-  const a = Math.min(easeOut((t - b.start) / .25), 1); ctx.save(); ctx.globalAlpha = a; ctx.font = FONT(700, 24); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
-  const words = beat.caption.split(' '), lines = []; let ln = ''; words.forEach(w => { const tt = ln ? ln + ' ' + w : w; if (ctx.measureText(tt).width > 1160 && ln) { lines.push(ln); ln = w; } else ln = tt; }); lines.push(ln);
-  const lh = 30, y0 = L.pageB + 36 - (lines.length - 1) * lh / 2; lines.forEach((l, i) => ctx.fillText(l, 640, y0 + i * lh)); ctx.restore();
+  const a = Math.min(easeOut((t - b.start) / .25), 1); ctx.save(); ctx.globalAlpha = a; let size = 24, lines;
+  for (const sz of [24, 22, 20, 18, 16]) { size = sz; lines = wrapLines(beat.caption, FONT(700, sz), 1180); if (lines.length <= 2) break; }
+  ctx.font = FONT(700, size); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; const lh = size * 1.25, y0 = L.pageB + 36 - (lines.length - 1) * lh / 2; lines.forEach((l, i2) => ctx.fillText(l, 640, y0 + i2 * lh)); ctx.restore();
 }
 
 /* ============ main ============ */
@@ -400,7 +419,7 @@ function render(t) {
   drawChrome(t, pageId);
   if (pageId === 'stats') { drawStats(t); }
   else { drawToolbars(t); drawGridAxes(); drawBars(t); drawIndicators(t); drawObjects(t); const hv = EV.hovers.find(h => t >= h.t0 && t <= h.t1); const hi = drawCrosshair(t); legend(t, (hi != null && (hv || EV.tools.some(e => t >= e.t0 && t <= e.t1))) ? hi : null); drawIndModal(t); }
-  drawOverlay(t); drawCaption(t); drawCursor(t);
+  drawOverlay(t); drawLessons(t); drawCaption(t); drawCursor(t);
 }
 window.TOTAL = TLN.total; window.renderAt = async t => { render(t); };
 window.fontsReady = Promise.all([document.fonts.load('500 12px Inter', 'A'), document.fonts.load('700 12px Inter', 'A'), document.fonts.load('800 12px Inter', 'A')]);

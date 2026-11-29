@@ -11,13 +11,13 @@
  "voice": {
   "sample": "voice_08_m.wav",
   "temp": 0.7,
-  "speed": 1.2
+  "speed": 1.3
  },
  "beats": [
   {
    "id": "b01",
-   "say": "अरे वाह दोस्तों, आज HAL ने तो कमाल कर दिया",
-   "caption": "Wow guys, HAL did something special today!",
+   "say": "दोस्तों, आज HAL में बड़ी चीज़ हुई, और आज आप 3 ऐसी चीज़ें सीखेंगे जो chart देखने का तरीका बदल देंगी",
+   "caption": "Dosto, aaj HAL mein badi cheez hui, aur aaj aap 3 aisi cheezein seekhenge jo chart dekhne ka tareeka badal dengi.",
    "tf": "1D",
    "actions": [
     {
@@ -26,32 +26,15 @@
       "last",
       "C"
      ],
-     "dur": 2.2,
-     "at": 1.0
-    }
-   ],
-   "hold": 0.3
-  },
-  {
-   "id": "b02",
-   "say": "stock आज 5100 के आसपास क्लोज़ हुआ और 3 percent से ज़्यादा उछला",
-   "caption": "The stock closed around 5,100, up more than 3 percent.",
-   "actions": [
-    {
-     "do": "hover",
-     "pos": [
-      "last",
-      "C"
-     ],
-     "dur": 2.5,
-     "at": 0.3
+     "dur": 3,
+     "at": 1.2
     }
    ]
   },
   {
-   "id": "b03",
-   "say": "volume भी 3 गुना रहा, यानी यह move यूँ ही नहीं है",
-   "caption": "Volume was 3x the average, so this move isn't random.",
+   "id": "b02",
+   "say": "stock आज 5100 के आसपास क्लोज़ हुआ, 3 percent ऊपर, और volume 3 गुना रहा",
+   "caption": "Stock aaj 5,100 ke aaspaas close hua, 3 percent upar, aur volume 3 guna raha.",
    "actions": [
     {
      "do": "volhl",
@@ -62,116 +45,252 @@
      ],
      "color": "yellow",
      "text": "3x average volume",
-     "at": 1.2,
-     "until": "b04"
+     "at": 1.4,
+     "until": "b06"
     }
    ]
   },
   {
-   "id": "b04",
-   "say": "पहले fundamentals देखते हैं. HAL देश की सबसे बड़ी defence aerospace company है",
-   "caption": "First, the fundamentals. HAL is India's largest defence aerospace company.",
-   "page": "stats",
+   "id": "b03",
+   "say": "पहली चीज़ volume. mutual funds और FIIs जैसे बड़े players एक दिन में सारा माल नहीं खरीद सकते, भाव खुद भाग जाएगा. इसलिए वे कई दिनों में थोड़ा थोड़ा खरीदते हैं, और उसकी निशानी है average से कई गुना volume",
+   "caption": "Pehli cheez volume. Mutual funds aur FIIs jaise bade players ek din mein saara maal nahi kharid sakte, bhaav khud bhaag jayega. Isliye woh kai dinon mein thoda thoda kharidte hain, aur uski nishaani hai average se kai guna volume.",
    "actions": [
     {
-     "do": "mark",
-     "target": "company",
-     "at": 3.0
+     "do": "lesson",
+     "title": "Smart money 101",
+     "text": "Bade funds ek din mein sab nahi kharid sakte. Woh kai dinon mein positions banate hain. Unka footprint hota hai: average se kai guna volume.",
+     "at": 0.3
     }
    ]
   },
   {
    "id": "b05",
-   "say": "order book करीब 2.5 lakh crore की है, यानी आने वाले सालों की कमाई पहले से तय",
-   "caption": "The order book is about 2.5 lakh crore, so years of revenue are already lined up.",
+   "say": "आज का 3 गुना volume सुराग है, सबूत नहीं, क्योंकि volume यह नहीं बताता कि खरीदार थे या बेचने वाले. candle ऊपर बंद हुई, यानी खरीदार जीते",
+   "caption": "Aaj ka 3 guna volume suraag hai, saboot nahi, kyunki volume yeh nahi batata ki kharidaar the ya bechne wale. Candle upar band hui, yaani kharidaar jeete.",
    "actions": [
+    {
+     "do": "hover",
+     "pos": [
+      "last",
+      "C"
+     ],
+     "dur": 3,
+     "at": 3.5
+    },
+    {
+     "do": "lesson",
+     "title": "Volume + close = clue",
+     "text": "Volume batata hai ki kitni ladai hui. Close batata hai ki kaun jeeta.",
+     "at": 3.8
+    }
+   ]
+  },
+  {
+   "id": "b06",
+   "say": "अब business. HAL भारत की सबसे बड़ी defence aerospace company है, और इसकी सबसे बड़ी customer है सरकार",
+   "caption": "Ab business. HAL Bharat ki sabse badi defence aerospace company hai, aur iski sabse badi customer hai sarkaar.",
+   "page": "stats",
+   "actions": [
+    {
+     "do": "mark",
+     "target": "company",
+     "at": 3.4
+    }
+   ]
+  },
+  {
+   "id": "b07",
+   "say": "इसका order book करीब 2.5 lakh crore है. पिछले साल की sales करीब 33 thousand crore थी. यानी order book 7 साल से ज़्यादा की sales के बराबर है",
+   "caption": "Iska order book kareeb 2.5 lakh crore hai. Pichhle saal ki sales kareeb 33 thousand crore thi. Yaani order book 7 saal se zyada ki sales ke barabar hai.",
+   "actions": [
+    {
+     "do": "unmark",
+     "at": 0.1
+    },
     {
      "do": "ratio_add",
      "label": "Order book",
      "value": "₹ 2,54,538 Cr.",
-     "at": 0.6
-    }
-   ],
-   "hold": 0.5
-  },
-  {
-   "id": "b06",
-   "say": "ROE करीब 24 percent है, ROCE 32 percent, और company लगभग debt free है",
-   "caption": "Return on equity is about 24 percent, ROCE is 32 percent, and the company is almost debt-free.",
-   "actions": [
-    {
-     "do": "mark",
-     "target": "ratio:ROE",
      "at": 0.5
     },
     {
-     "do": "mark",
-     "target": "ratio:ROCE",
-     "at": 1.7
-    },
-    {
-     "do": "scroll",
-     "to": "pros",
-     "at": 3.0
-    },
-    {
-     "do": "mark",
-     "target": "pros:1",
-     "at": 4.4
+     "do": "ratio_add",
+     "label": "Order book ÷ yearly sales",
+     "value": "≈ 7.7x",
+     "at": 3.7
     }
    ],
    "hold": 0.4
   },
   {
-   "id": "b07",
-   "say": "पिछली quarter में sales करीब 15 percent और profit करीब 16 percent बढ़ा",
-   "caption": "Last quarter, sales grew about 15 percent and profit about 16 percent.",
+   "id": "b08",
+   "say": "इसे कहते हैं revenue visibility, यानी कमाई का अंदाज़ा पहले से, और बाज़ार को यही पसंद है",
+   "caption": "Ise kehte hain revenue visibility, yaani kamaai ka andaza pehle se, aur bazaar ko yahi pasand hai.",
+   "actions": [
+    {
+     "do": "lesson",
+     "title": "Revenue visibility",
+     "text": "Order book ÷ yearly sales = kitne saal ka kaam pehle se pakka hai. HAL: lagbhag 7.7 saal.",
+     "at": 0.3
+    }
+   ]
+  },
+  {
+   "id": "b09",
+   "say": "पर इतने orders के बावजूद, पिछले 5 साल में sales सिर्फ 8 percent के आसपास बढ़ी. वजह है execution. orders वादे हैं, पैसा तब आता है जब delivery होती है",
+   "caption": "Par itne orders ke bawajood, pichhle 5 saal mein sales sirf 8 percent ke aaspaas badhi. Wajah hai execution. Orders waade hain, paisa tab aata hai jab delivery hoti hai.",
    "actions": [
     {
      "do": "scroll",
-     "to": "quarters",
+     "to": "pros",
+     "at": 0.2
+    },
+    {
+     "do": "mark",
+     "target": "cons:1",
+     "at": 2.6
+    }
+   ]
+  },
+  {
+   "id": "b10",
+   "say": "और यहीं आता है Tejas. engine की देरी से deliveries बार बार खिसकीं, इसलिए बाज़ार order नहीं, delivery का इंतज़ार करता है",
+   "caption": "Aur yahin aata hai Tejas. Engine ki deri se deliveries baar baar khisakin, isliye bazaar order nahi, delivery ka intezaar karta hai.",
+   "actions": [
+    {
+     "do": "lesson",
+     "title": "Order = waada, delivery = paisa",
+     "text": "Isiliye Tejas Mk1A deliveries HAL ke stock ka sabse bada trigger maani jaati hain.",
      "at": 0.3
+    }
+   ]
+  },
+  {
+   "id": "b11",
+   "say": "table देखिए. March quarter में sales 14 thousand crore, June में सिर्फ 5 thousand. deliveries साल के अंत में ज़्यादा होती हैं",
+   "caption": "Table dekhiye. March quarter mein sales 14 thousand crore, June mein sirf 5 thousand. Deliveries saal ke ant mein zyada hoti hain.",
+   "actions": [
+    {
+     "do": "unmark",
+     "at": 0.05
+    },
+    {
+     "do": "scroll",
+     "to": "quarters",
+     "at": 0.2
+    },
+    {
+     "do": "mark",
+     "target": "q:Sales:Mar 2026",
+     "at": 2.6
+    },
+    {
+     "do": "mark",
+     "target": "q:Sales:Jun 2026",
+     "at": 3.8
+    }
+   ],
+   "hold": 0.3
+  },
+  {
+   "id": "b12",
+   "say": "इसलिए पिछले साल की उसी quarter से तुलना कीजिए. sales 6.6 से 7.6 thousand, करीब 15 percent ऊपर. profit 1.7 से 1.9 thousand, करीब 16 percent ऊपर",
+   "caption": "Isliye pichhle saal ki usi quarter se tulna kijiye. Sales 6.6 se 7.6 thousand, kareeb 15 percent upar. Profit 1.7 se 1.9 thousand, kareeb 16 percent upar.",
+   "actions": [
+    {
+     "do": "unmark",
+     "at": 0.05
+    },
+    {
+     "do": "lesson",
+     "title": "Compare like with like",
+     "text": "Quarter se quarter nahi, pichhle saal ki usi quarter se compare karo. Defence mein revenue lumpy hota hai.",
+     "at": 0.4
     },
     {
      "do": "mark",
      "target": "q:Sales:Sep 2025",
-     "at": 1.9
+     "at": 3.3
     },
     {
      "do": "mark",
      "target": "q:Sales:Sep 2026",
-     "at": 2.7
+     "at": 4.2
     },
     {
      "do": "mark",
      "target": "q:Net Profit:Sep 2025",
-     "at": 3.5
+     "at": 6.0
     },
     {
      "do": "mark",
      "target": "q:Net Profit:Sep 2026",
-     "at": 4.2
+     "at": 6.9
     }
    ],
    "hold": 0.3
   },
   {
-   "id": "b08",
-   "say": "हाँ, operating margin 23 percent रहा, जो expectations से कम था, इसीलिए results वाले दिन stock फिसला था",
-   "caption": "Yes, the operating margin was 23 percent, below expectations, which is why the stock slipped on results day.",
+   "id": "b13",
+   "say": "पर operating margin 24 से 23 percent हुआ, और operating profit सिर्फ 12 percent बढ़ा. तो profit 16 percent कैसे? जवाब है other income",
+   "caption": "Par operating margin 24 se 23 percent hua, aur operating profit sirf 12 percent badha. Toh profit 16 percent kaise? Jawab hai other income.",
    "actions": [
+    {
+     "do": "unmark",
+     "at": 0.05
+    },
     {
      "do": "mark",
      "target": "qrow:OPM %",
-     "at": 1.2
+     "at": 1.0
+    },
+    {
+     "do": "mark",
+     "target": "q:Other Income:Sep 2025",
+     "at": 5.6
+    },
+    {
+     "do": "mark",
+     "target": "q:Other Income:Sep 2026",
+     "at": 6.4
     }
    ],
    "hold": 0.3
   },
   {
-   "id": "b09",
-   "say": "valuation देखें तो PE करीब 35 है, और stock book value का करीब 7.7 गुना है. बड़ा trigger Tejas Mk1A की deliveries हैं",
-   "caption": "On valuation, the P/E is about 35 and the stock trades at about 7.7 times book value. The big trigger is Tejas Mk1A deliveries.",
+   "id": "b14",
+   "say": "other income यानी cash पर मिला interest. बुरा नहीं, पर यहाँ लगभग 40 percent profit इसी से आता है. असली business की ताकत operating profit में दिखती है",
+   "caption": "Other income yaani cash par mila interest. Bura nahi, par yahaan lagbhag 40 percent profit isi se aata hai. Asli business ki taakat operating profit mein dikhti hai.",
+   "actions": [
+    {
+     "do": "lesson",
+     "title": "Earnings quality",
+     "text": "Core business ka profit aur cash par mila interest, dono alag cheezein hain. Dono dekhiye.",
+     "at": 0.3
+    }
+   ]
+  },
+  {
+   "id": "b15",
+   "say": "इसी वजह से results वाले दिन stock फिसला. बाज़ार अच्छी खबर पर नहीं, उम्मीद से बेहतर खबर पर भागता है",
+   "caption": "Isi wajah se results wale din stock fisla. Bazaar achhi khabar par nahi, ummeed se behtar khabar par bhaagta hai.",
+   "actions": [
+    {
+     "do": "unmark",
+     "at": 0.05
+    },
+    {
+     "do": "lesson",
+     "title": "Priced in",
+     "text": "Market good news par nahi, expectations se better news par bhaagta hai.",
+     "at": 0.3
+    }
+   ]
+  },
+  {
+   "id": "b16",
+   "say": "ROE 24 percent यानी हर 100 रुपये पर 24 रुपये की कमाई, और debt लगभग नहीं, तो कमाई interest में नहीं जाती",
+   "caption": "ROE 24 percent yaani har 100 rupaye par 24 rupaye ki kamaai, aur debt lagbhag nahi, toh kamaai interest mein nahi jaati.",
    "actions": [
     {
      "do": "scroll",
@@ -180,96 +299,134 @@
     },
     {
      "do": "mark",
+     "target": "ratio:ROE",
+     "at": 2.2
+    },
+    {
+     "do": "mark",
+     "target": "ratio:ROCE",
+     "at": 4.0
+    }
+   ],
+   "hold": 0.3
+  },
+  {
+   "id": "b17",
+   "say": "और PE 35 यानी आप साल भर की कमाई का 35 गुना दे रहे हैं. 16 percent की रफ़्तार से profit करीब 4.5 साल में दोगुना होता है, यह rule of 72 है",
+   "caption": "Aur PE 35 yaani aap saal bhar ki kamaai ka 35 guna de rahe hain. 16 percent ki raftaar se profit kareeb 4.5 saal mein double hota hai, yeh rule of 72 hai.",
+   "actions": [
+    {
+     "do": "unmark",
+     "at": 0.05
+    },
+    {
+     "do": "mark",
      "target": "ratio:Stock P/E",
      "at": 1.8
     },
     {
-     "do": "scroll",
-     "to": "pros",
-     "at": 3.6
-    },
-    {
-     "do": "mark",
-     "target": "cons:0",
-     "at": 5.0
+     "do": "lesson",
+     "title": "Rule of 72",
+     "text": "72 ÷ growth rate = kitne saal mein profit double hoga. 72 ÷ 16 = 4.5 saal.",
+     "at": 7.0
     }
    ],
-   "hold": 0.5
+   "hold": 0.3
   },
   {
-   "id": "b10",
-   "say": "अब सवाल यह कि अचानक यह तेज़ी क्यों?",
-   "caption": "Now, why the sudden strength?",
-   "tf": "1D",
-   "page": "chart",
-   "hold": 0.6
-  },
-  {
-   "id": "b11",
-   "say": "18 November को stock 4650 के support से पलटा और 7 sessions में करीब 9 percent चढ़ गया",
-   "caption": "On 18 November it bounced from support near 4,650 and rose about 9 percent in 7 sessions.",
+   "id": "b18",
+   "say": "अब बड़ी तस्वीर. दुनिया और भारत की economy इस business को कैसे छूती है?",
+   "caption": "Ab badi tasveer. Duniya aur Bharat ki economy is business ko kaise chhooti hai?",
    "actions": [
     {
-     "do": "measure",
-     "id": "bounce",
-     "p1": [
-      "2026-11-18",
-      "L"
+     "do": "overlay",
+     "kind": "chain",
+     "title": "From global tension to HAL's share price",
+     "steps": [
+      {
+       "beat": "b19",
+       "at": 1.2,
+       "title": "Global tension",
+       "sub": "SIPRI: world military spend $2.9 trillion in 2025, 11th straight yearly rise. Europe +14%."
+      },
+      {
+       "beat": "b20",
+       "at": 1.0,
+       "title": "India defence budget",
+       "sub": "FY27: ₹7.85 lakh crore (+15%). Capital outlay about +22%."
+      },
+      {
+       "beat": "b20",
+       "at": 4.6,
+       "title": "Buy Indian",
+       "sub": "75% of capital acquisition budget reserved for domestic firms."
+      },
+      {
+       "beat": "b21",
+       "at": 1.0,
+       "title": "Orders to HAL",
+       "sub": "Customer is the government. Risk: ministry may under-spend."
+      },
+      {
+       "beat": "b23",
+       "at": 1.4,
+       "title": "Deliveries",
+       "sub": "Revenue arrives when jets are delivered. Engine supply is the bottleneck."
+      },
+      {
+       "beat": "b23",
+       "at": 4.0,
+       "title": "Profit, then stock",
+       "sub": "Market prices this 2 to 3 years ahead of the numbers."
+      }
      ],
-     "p2": [
-      "last",
-      "C"
-     ],
-     "color": "blue",
-     "dur": 1.5,
-     "at": 1.6,
-     "nobars": true,
-     "until": "b13"
-    },
-    {
-     "do": "text",
-     "id": "bt",
-     "pos": [
-      "2026-11-18",
-      "L"
-     ],
-     "text": "Bounce from support",
-     "dy": 34,
-     "side": "center",
-     "color": "green",
-     "at": 5.0,
-     "until": "b12"
-    }
-   ],
-   "hold": 0.8
-  },
-  {
-   "id": "b12",
-   "say": "reports के मुताबिक पूरे defence sector में buying आई, और order book की उम्मीदों ने सहारा दिया",
-   "caption": "Reports say buying came across the whole defence sector, backed by order-book hopes.",
-   "actions": [
-    {
-     "do": "text",
-     "id": "sec",
-     "pos": [
-      "2026-11-27",
-      "H"
-     ],
-     "text": "Defence-sector buying",
-     "dx": -30,
-     "dy": -22,
-     "side": "left",
-     "color": "orange",
-     "at": 1.8,
-     "until": "b13"
+     "note": "Sources: SIPRI (Apr 2026), Union Budget FY27 / IDSA, company filings. Figures approximate.",
+     "at": 1.0,
+     "until": "b24"
     }
    ],
    "hold": 0.4
   },
   {
-   "id": "b13",
-   "say": "अब technicals. Daily chart पर stock अगस्त से एक range में है, ऊपर 5150 और नीचे 4550",
-   "caption": "Now the technicals. On the daily chart, the stock has been in a range since August: 5,150 on top, 4,550 below.",
+   "id": "b19",
+   "say": "पहले दुनिया. SIPRI के मुताबिक 2025 में global military spending 2.9 trillion dollar रही, लगातार 11वें साल बढ़त, Europe में 14 percent की छलांग",
+   "caption": "Pehle duniya. SIPRI ke mutabik 2025 mein global military spending 2.9 trillion dollar rahi, lagaataar 11wein saal badhat, Europe mein 14 percent ki chhalaang."
+  },
+  {
+   "id": "b20",
+   "say": "भारत का defence budget 7.85 lakh crore, यानी 15 percent ज़्यादा. नए equipment पर खर्च करीब 22 percent बढ़ा, और 75 percent खरीद देश की कंपनियों के लिए reserved है",
+   "caption": "Bharat ka defence budget 7.85 lakh crore, yaani 15 percent zyada. Naye equipment par kharch kareeb 22 percent badha, aur 75 percent kharid desh ki companies ke liye reserved hai."
+  },
+  {
+   "id": "b21",
+   "say": "यही HAL का सहारा है. customer सरकार, budget ऊपर, पैसा देश की कंपनियों को. हाँ, मंत्रालय कई बार पूरा budget खर्च नहीं कर पाता, यह risk है",
+   "caption": "Yahi HAL ka sahara hai. Customer sarkaar, budget upar, paisa desh ki companies ko. Haan, mantralay kai baar poora budget kharch nahi kar paata, yeh risk hai."
+  },
+  {
+   "id": "b22",
+   "say": "और interest rates. RBI के bulletin के मुताबिक repo rate इस साल 5.5 percent हुआ. rates बढ़ें तो ऊँचे PE वाले stocks पर दबाव आता है",
+   "caption": "Aur interest rates. RBI ke bulletin ke mutabik repo rate is saal 5.5 percent hua. Rates badhein toh unche PE wale stocks par dabaav aata hai.",
+   "actions": [
+    {
+     "do": "lesson",
+     "title": "Rates vs valuation",
+     "text": "Rates up = future profit ki aaj ki value down. Isliye high-PE stocks rates par sensitive hote hain.",
+     "at": 0.3
+    }
+   ]
+  },
+  {
+   "id": "b23",
+   "say": "तो chain यह है. तनाव, budget, orders, deliveries, फिर 2 से 3 साल बाद profit. बाज़ार इसे पहले ही price कर लेता है, इसलिए stock numbers से पहले चलता है",
+   "caption": "Toh chain yeh hai. Tanaav, budget, orders, deliveries, phir 2 se 3 saal baad profit. Bazaar ise pehle hi price kar leta hai, isliye stock numbers se pehle chalta hai.",
+   "hold": 0.6
+  },
+  {
+   "id": "b24",
+   "say": "अब chart. और याद रखिए, हर line के पीछे इंसानों की भावनाएँ हैं. अगस्त से stock 5150 और 4550 के बीच फँसा है",
+   "caption": "Ab chart. Aur yaad rakhiye, har line ke peeche insaanon ki bhaavnaayein hain. August se stock 5,150 aur 4,550 ke beech phansa hai.",
+   "tf": "1D",
+   "page": "chart",
    "actions": [
     {
      "do": "zone",
@@ -281,16 +438,16 @@
      "fill": 0.07,
      "label": "3-month range",
      "dur": 1.6,
-     "at": 2.4,
-     "until": "b14"
+     "at": 3.2,
+     "until": "b25"
     }
    ],
    "hold": 0.4
   },
   {
-   "id": "b14",
-   "say": "ऊपर resistance zone 5100 से 5150 है, और stock यहाँ 4 बार रुका है",
-   "caption": "The resistance zone is 5,100 to 5,150, and the stock has stalled here 4 times.",
+   "id": "b25",
+   "say": "ऊपर 5100 से 5150. अगस्त में जिन्होंने top पर खरीदा, वे break even का इंतज़ार कर रहे हैं, और भाव लौटते ही बेचते हैं. यह supply है, जिसने stock को 4 बार रोका",
+   "caption": "Upar 5,100 se 5,150. August mein jinhone top par kharida, woh break even ka intezaar kar rahe hain, aur bhaav lautte hi bechte hain. Yeh supply hai, jisne stock ko 4 baar roka.",
    "actions": [
     {
      "do": "zone",
@@ -306,6 +463,12 @@
      "at": 1.6
     },
     {
+     "do": "lesson",
+     "title": "Trapped buyers = supply",
+     "text": "Top par kharidne wale break even par nikalna chahte hain. Isse resistance banta hai.",
+     "at": 2.6
+    },
+    {
      "do": "marker",
      "id": "rm0",
      "pos": [
@@ -315,8 +478,8 @@
      "text": "1",
      "color": "red",
      "dy": -18,
-     "at": 3.2,
-     "until": "b17"
+     "at": 5.0,
+     "until": "b28"
     },
     {
      "do": "marker",
@@ -328,8 +491,8 @@
      "text": "2",
      "color": "red",
      "dy": -18,
-     "at": 4.2,
-     "until": "b17"
+     "at": 6.0,
+     "until": "b28"
     },
     {
      "do": "marker",
@@ -341,8 +504,8 @@
      "text": "3",
      "color": "red",
      "dy": -18,
-     "at": 5.2,
-     "until": "b17"
+     "at": 7.0,
+     "until": "b28"
     },
     {
      "do": "marker",
@@ -354,15 +517,15 @@
      "text": "4",
      "color": "red",
      "dy": -18,
-     "at": 6.2,
-     "until": "b17"
+     "at": 8.0,
+     "until": "b28"
     }
    ]
   },
   {
-   "id": "b15",
-   "say": "और नीचे support zone 4550 से 4650, जो 4 बार टिका",
-   "caption": "Below, the support zone is 4,550 to 4,650, and it has held 4 times.",
+   "id": "b26",
+   "say": "नीचे 4550 से 4650. जिन्होंने rally miss की, वे dips पर खरीदते हैं. यह zone 4 बार टिका",
+   "caption": "Neeche 4,550 se 4,650. Jinhone rally miss ki, woh dips par kharidte hain. Yeh zone 4 baar tika.",
    "actions": [
     {
      "do": "zone",
@@ -375,7 +538,7 @@
      "label": "Support 4,550 – 4,650",
      "dy": 58,
      "dur": 1.0,
-     "at": 1.0
+     "at": 1.4
     },
     {
      "do": "marker",
@@ -388,7 +551,7 @@
      "color": "green",
      "dy": 20,
      "at": 3.0,
-     "until": "b17"
+     "until": "b28"
     },
     {
      "do": "marker",
@@ -401,7 +564,7 @@
      "color": "green",
      "dy": 20,
      "at": 3.9,
-     "until": "b17"
+     "until": "b28"
     },
     {
      "do": "marker",
@@ -414,7 +577,7 @@
      "color": "green",
      "dy": 20,
      "at": 4.8,
-     "until": "b17"
+     "until": "b28"
     },
     {
      "do": "marker",
@@ -427,14 +590,14 @@
      "color": "green",
      "dy": 20,
      "at": 5.7,
-     "until": "b17"
+     "until": "b28"
     }
    ]
   },
   {
-   "id": "b16",
-   "say": "यह trend line देखिए, higher lows बन रहे हैं, यानी buyers हर dip पर जल्दी आ रहे हैं",
-   "caption": "Look at this trend line: higher lows, meaning buyers are stepping in earlier on every dip.",
+   "id": "b27",
+   "say": "higher lows. खरीदार हर बार ऊँचे भाव पर लौट रहे हैं, उन्हें डर है कि मौका न छूट जाए. यह FOMO है",
+   "caption": "Higher lows. Kharidaar har baar unche bhaav par laut rahe hain, unhe darr hai ki mauka na chhoot jaye. Yeh FOMO hai.",
    "actions": [
     {
      "do": "trendline",
@@ -453,14 +616,20 @@
      "dy": 30,
      "dur": 1.8,
      "at": 1.8
+    },
+    {
+     "do": "lesson",
+     "title": "FOMO",
+     "text": "Fear of missing out: khareedar dip ka intezaar karte-karte thak jaate hain aur unche bhaav par aa jaate hain.",
+     "at": 4.0
     }
    ],
-   "hold": 0.5
+   "hold": 0.4
   },
   {
-   "id": "b17",
-   "say": "flat resistance और rising support मिलकर बनाते हैं ascending triangle pattern",
-   "caption": "Flat resistance plus rising support forms an ascending triangle pattern.",
+   "id": "b28",
+   "say": "ऊपर बेचने वाले fixed, नीचे बेताब खरीदार, भाव spring की तरह दबता जा रहा है. यह ascending triangle है, अक्सर ऊपर टूटता है, पर guarantee नहीं",
+   "caption": "Upar bechne wale fixed, neeche betaab kharidaar, bhaav spring ki tarah dabta ja raha hai. Yeh ascending triangle hai, aksar upar tootta hai, par guarantee nahi.",
    "actions": [
     {
      "do": "polygon",
@@ -488,21 +657,27 @@
      "label": "Ascending triangle",
      "dy": -8,
      "dur": 0.8,
-     "at": 1.4,
-     "until": "b18"
+     "at": 1.6,
+     "until": "b30"
+    },
+    {
+     "do": "lesson",
+     "title": "Compression",
+     "text": "Jab supply fixed ho aur demand badhti jaye, price compress hota hai. Breakout ya breakdown, dono possible.",
+     "at": 4.2
     }
    ],
-   "hold": 0.6
+   "hold": 0.4
   },
   {
-   "id": "b18",
-   "say": "moving averages भी सीधी line में हैं, 20, 50, 100 और 200 day, सब price के नीचे",
-   "caption": "The moving averages are stacked too: the 20, 50, 100 and 200 day, all below price.",
+   "id": "b29",
+   "say": "moving averages बताती हैं कि लोगों ने औसतन कितने में खरीदा. price सबके ऊपर है, यानी ज़्यादातर खरीदार profit में हैं, और profit वाला जल्दी नहीं घबराता",
+   "caption": "Moving averages batati hain ki logon ne ausatan kitne mein kharida. Price sabke upar hai, yaani zyadatar kharidaar profit mein hain, aur profit wala jaldi nahi ghabrata.",
    "actions": [
     {
      "do": "indicator",
      "id": "ma_d",
-     "until": "b19",
+     "until": "b30",
      "periods": [
       20,
       50,
@@ -521,16 +696,16 @@
    "hold": 0.6
   },
   {
-   "id": "b19",
-   "say": "अब weekly chart पर आइए, big picture समझने के लिए",
-   "caption": "Now the weekly chart, for the bigger picture.",
+   "id": "b30",
+   "say": "अब weekly chart. daily में रोज़ का शोर दिखता है, weekly में बड़े फैसले दिखते हैं",
+   "caption": "Ab weekly chart. Daily mein roz ka shor dikhta hai, weekly mein bade faisle dikhte hain.",
    "tf": "1W",
-   "hold": 1.2
+   "hold": 1.0
   },
   {
-   "id": "b20",
-   "say": "weekly पर भी higher lows हैं, 3500, फिर 4150, फिर 4550",
-   "caption": "The weekly chart shows higher lows too: 3,500, then 4,150, then 4,550.",
+   "id": "b31",
+   "say": "weekly पर भी higher lows. 3500, 4150, 4550, यानी पिछले 6 महीने में हर गिरावट पर खरीदार ऊँचे भाव पर आए",
+   "caption": "Weekly par bhi higher lows. 3,500, 4,150, 4,550, yaani pichhle 6 mahine mein har giraawat par kharidaar unche bhaav par aaye.",
    "actions": [
     {
      "do": "polyline",
@@ -553,16 +728,16 @@
      "label": "Higher lows",
      "dy": 40,
      "dx": 20,
-     "dur": 1.1,
+     "dur": 1.2,
      "at": 1.6
     }
    ],
    "hold": 0.6
   },
   {
-   "id": "b21",
-   "say": "और ऊपर 5150 का zone, जिसे stock ने 18 महीनों में 3 बार छुआ है, May 2025, August 2026 और अब",
-   "caption": "Above, the 5,150 zone has capped the stock 3 times in 18 months: May 2025, August 2026, and now.",
+   "id": "b32",
+   "say": "5150 से 5165 का zone 18 महीनों में 3 बार रोक चुका है. जिस जगह पर सबकी नज़र हो, वहाँ breakout बड़ी हलचल ला सकता है",
+   "caption": "5,150 se 5,165 ka zone 18 mahino mein 3 baar rok chuka hai. Jis jagah par sabki nazar ho, wahaan breakout badi halchal la sakta hai.",
    "actions": [
     {
      "do": "zone",
@@ -588,7 +763,7 @@
      "text": "1",
      "color": "red",
      "dy": -20,
-     "at": 3.4
+     "at": 3.6
     },
     {
      "do": "marker",
@@ -600,7 +775,7 @@
      "text": "2",
      "color": "red",
      "dy": -20,
-     "at": 4.6
+     "at": 4.8
     },
     {
      "do": "marker",
@@ -612,15 +787,15 @@
      "text": "3",
      "color": "red",
      "dy": -20,
-     "at": 5.8
+     "at": 6.0
     }
    ],
    "hold": 0.6
   },
   {
-   "id": "b22",
-   "say": "इसके ऊपर all-time high 5700 के पास है, यानी यहाँ से करीब 12 percent दूर",
-   "caption": "Beyond it, the all-time high is near 5,675, about 12 percent away.",
+   "id": "b33",
+   "say": "ऊपर 5700 के पास all-time high है, जहाँ 2024 के खरीदार break even पर बेच सकते हैं. रास्ता खुला मैदान नहीं, सीढ़ियाँ हैं",
+   "caption": "Upar 5,675 ke paas all-time high hai, jahaan 2024 ke kharidaar break even par bech sakte hain. Raasta khula maidaan nahi, seedhiyaan hain.",
    "actions": [
     {
      "do": "measure",
@@ -649,15 +824,15 @@
      "dy": -22,
      "side": "right",
      "color": "yellow",
-     "at": 3.8
+     "at": 4.2
     }
    ],
    "hold": 0.4
   },
   {
-   "id": "b23",
+   "id": "b34",
    "say": "weekly पर भी price 20 और 50 week average के ऊपर है",
-   "caption": "On the weekly chart, price is above the 20 and 50 week averages as well.",
+   "caption": "Weekly par bhi price 20 aur 50 week average ke upar hai.",
    "actions": [
     {
      "do": "indicator",
@@ -675,9 +850,9 @@
    "hold": 0.6
   },
   {
-   "id": "b24",
-   "say": "Daily पर वापस आते हैं. setup साफ़ है, daily close 5150 के ऊपर आया तो breakout होगा",
-   "caption": "Back to the daily chart. The setup is clear: a daily close above 5,150 would be a breakout.",
+   "id": "b35",
+   "say": "तो देखना क्या है? daily close 5150 के ऊपर, high volume के साथ, तो बड़ा संकेत, क्योंकि ऊपर के बेचने वाले absorb हो चुके होंगे",
+   "caption": "Toh dekhna kya hai? Daily close 5,150 ke upar, high volume ke saath, toh bada sanket, kyunki upar ke bechne wale absorb ho chuke honge.",
    "tf": "1D",
    "actions": [
     {
@@ -688,15 +863,15 @@
      "dashed": true,
      "label": "Trigger: daily close above 5,150",
      "labelSide": "left",
-     "at": 2.6
+     "at": 3.0
     }
    ],
    "hold": 0.5
   },
   {
-   "id": "b25",
-   "say": "आज की candle में ऊपर लंबी wick है, यानी sellers अब भी हैं, इसलिए confirmation का इंतज़ार ज़रूरी है",
-   "caption": "Today's candle has a long upper wick, so sellers are still active. Wait for confirmation.",
+   "id": "b36",
+   "say": "आज की candle में ऊपर लंबी wick है, यानी वहाँ बेचने वाले अब भी हैं. इसलिए confirmation का इंतज़ार कीजिए. patience भी एक position है",
+   "caption": "Aaj ki candle mein upar lambi wick hai, yaani wahaan bechne wale ab bhi hain. Isliye confirmation ka intezaar kijiye. Patience bhi ek position hai.",
    "actions": [
     {
      "do": "ellipse",
@@ -732,9 +907,9 @@
    "hold": 0.4
   },
   {
-   "id": "b26",
-   "say": "नीचे 4600 का support zone अहम है, 4550 के नीचे टूटा तो setup fail हो जाएगा",
-   "caption": "The 4,600 support zone matters: a break below 4,550 would invalidate the setup.",
+   "id": "b37",
+   "say": "और 4550 के नीचे close हुआ, तो कहानी गलत. पहले से तय कीजिए कि आप कब गलत साबित होंगे",
+   "caption": "Aur 4,550 ke neeche close hua, toh kahaani galat. Pehle se tay kijiye ki aap kab galat saabit honge.",
    "actions": [
     {
      "do": "hline",
@@ -744,28 +919,59 @@
      "dashed": true,
      "label": "Invalidation: below 4,550",
      "labelSide": "left",
-     "at": 2.0
+     "at": 2.4
     }
    ],
    "hold": 0.4
   },
   {
-   "id": "b27",
-   "say": "दोस्तों, यह सिर्फ educational purpose के लिए है, investment advice नहीं. फैसला अपनी research से लीजिए",
-   "caption": "Friends, this is for educational purposes only, not investment advice. Make your own decisions after your own research.",
+   "id": "b38",
+   "say": "आज की 3 सीख. volume बड़े players के निशान दिखाता है. order से ज़्यादा delivery और profit की quality मायने रखती है. और chart की हर line में भावनाएँ हैं",
+   "caption": "Aaj ki 3 seekh. Volume bade players ke nishaan dikhata hai. Order se zyada delivery aur profit ki quality maayne rakhti hai. Aur chart ki har line mein bhaavnaayein hain.",
+   "actions": [
+    {
+     "do": "overlay",
+     "kind": "recap",
+     "title": "Aaj ki 3 seekh",
+     "steps": [
+      {
+       "beat": "b38",
+       "at": 1.6,
+       "text": "Volume bade players ke pairon ke nishaan dikhata hai (par close bhi dekhiye)."
+      },
+      {
+       "beat": "b38",
+       "at": 4.0,
+       "text": "Order se zyada delivery maayne rakhti hai, aur profit ki quality (other income) check kijiye."
+      },
+      {
+       "beat": "b38",
+       "at": 6.6,
+       "text": "Chart ki har line mein logon ki bhaavnaayein hain: trapped buyers, FOMO, patience."
+      }
+     ],
+     "at": 0.4,
+     "until": "b39"
+    }
+   ]
+  },
+  {
+   "id": "b39",
+   "say": "ये सिर्फ educational purpose के लिए है, investment advice नहीं. फैसला अपनी research से लीजिए",
+   "caption": "Yeh sirf educational purpose ke liye hai, investment advice nahi. Faisla apni research se lijiye.",
    "actions": [
     {
      "do": "overlay",
      "kind": "disclaimer",
      "at": 0.3,
-     "until": 99
+     "until": "b40"
     }
    ]
   },
   {
-   "id": "b28",
-   "say": "video पसंद आया तो like और subscribe कीजिए, मिलते हैं कल",
-   "caption": "If you liked the video, like and subscribe. See you tomorrow!",
+   "id": "b40",
+   "say": "कल फिर एक नया stock और एक नया concept. subscribe कीजिए ताकि कुछ miss न हो. मिलते हैं कल",
+   "caption": "Kal phir ek naya stock aur ek naya concept. Subscribe kijiye taaki kuch miss na ho. Milte hain kal.",
    "actions": [
     {
      "do": "overlay",
