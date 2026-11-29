@@ -1,0 +1,763 @@
+{
+ "meta": {
+  "symbol": "HAL",
+  "name": "Hindustan Aeronautics",
+  "exchange": "NSE",
+  "ticker": "HAL.NS",
+  "date": "2026-11-27",
+  "channel": "Investonks",
+  "url": "app.investonks.com/chart/NSE-HAL"
+ },
+ "voice": {
+  "sample": "voice_08_m.wav",
+  "temp": 0.7,
+  "speed": 1.2
+ },
+ "beats": [
+  {
+   "id": "b01",
+   "say": "अरे वाह दोस्तों, आज HAL ने तो कमाल कर दिया",
+   "caption": "Wow guys, HAL did something special today!",
+   "tf": "1D",
+   "actions": [
+    {
+     "do": "hover",
+     "pos": [
+      "last",
+      "C"
+     ],
+     "dur": 2.2,
+     "at": 1.0
+    }
+   ],
+   "hold": 0.3
+  },
+  {
+   "id": "b02",
+   "say": "stock आज 5100 के आसपास क्लोज़ हुआ और 3 percent से ज़्यादा उछला",
+   "caption": "The stock closed around 5,100, up more than 3 percent.",
+   "actions": [
+    {
+     "do": "hover",
+     "pos": [
+      "last",
+      "C"
+     ],
+     "dur": 2.5,
+     "at": 0.3
+    }
+   ]
+  },
+  {
+   "id": "b03",
+   "say": "volume भी 3 गुना रहा, यानी यह move यूँ ही नहीं है",
+   "caption": "Volume was 3x the average, so this move isn't random.",
+   "actions": [
+    {
+     "do": "volhl",
+     "id": "vh",
+     "pos": [
+      "last",
+      0
+     ],
+     "color": "yellow",
+     "text": "3x average volume",
+     "at": 1.2,
+     "until": "b04"
+    }
+   ]
+  },
+  {
+   "id": "b04",
+   "say": "पहले fundamentals देखते हैं. HAL देश की सबसे बड़ी defence aerospace company है",
+   "caption": "First, the fundamentals. HAL is India's largest defence aerospace company.",
+   "page": "stats",
+   "actions": [
+    {
+     "do": "stat",
+     "row": 0,
+     "k": "Business",
+     "v": "Defence aerospace leader",
+     "at": 2.6
+    }
+   ]
+  },
+  {
+   "id": "b05",
+   "say": "order book करीब 2.5 lakh crore की है, यानी आने वाले सालों की कमाई पहले से तय",
+   "caption": "The order book is about 2.5 lakh crore, so years of revenue are already lined up.",
+   "actions": [
+    {
+     "do": "stat",
+     "row": 1,
+     "k": "Order book",
+     "v": "≈ ₹2.5 lakh crore",
+     "tone": "good",
+     "at": 0.6
+    }
+   ]
+  },
+  {
+   "id": "b06",
+   "say": "पिछली quarter में revenue करीब 15 percent और consolidated profit करीब 16 percent बढ़ा",
+   "caption": "Last quarter, revenue grew about 15 percent and consolidated profit about 16 percent.",
+   "actions": [
+    {
+     "do": "stat",
+     "row": 2,
+     "k": "Revenue growth (Q2, YoY)",
+     "v": "≈ +15%",
+     "tone": "good",
+     "at": 0.8
+    },
+    {
+     "do": "stat",
+     "row": 3,
+     "k": "Net profit growth (Q2, YoY)",
+     "v": "≈ +16% (consolidated)",
+     "tone": "good",
+     "at": 3.2
+    }
+   ]
+  },
+  {
+   "id": "b07",
+   "say": "ROE करीब 24 percent है और debt लगभग zero",
+   "caption": "Return on equity is about 24 percent, and debt is close to zero.",
+   "actions": [
+    {
+     "do": "stat",
+     "row": 4,
+     "k": "Return on equity",
+     "v": "≈ 24%",
+     "tone": "good",
+     "at": 0.6
+    },
+    {
+     "do": "stat",
+     "row": 5,
+     "k": "Debt / equity",
+     "v": "≈ 0",
+     "tone": "good",
+     "at": 2.4
+    }
+   ]
+  },
+  {
+   "id": "b08",
+   "say": "हाँ, margins expectations से कम रहे थे, इसीलिए results वाले दिन stock फिसला था",
+   "caption": "Margins did miss expectations, which is why the stock slipped on results day.",
+   "actions": [
+    {
+     "do": "stat",
+     "row": 6,
+     "k": "Margins",
+     "v": "Missed estimates",
+     "tone": "bad",
+     "at": 0.9
+    }
+   ]
+  },
+  {
+   "id": "b09",
+   "say": "valuation करीब 31 से 34 times PE है, और बड़ा trigger Tejas Mk1A की deliveries हैं",
+   "caption": "Valuation is roughly 31 to 34 times earnings, and the big trigger is Tejas Mk1A deliveries.",
+   "actions": [
+    {
+     "do": "stat",
+     "row": 7,
+     "k": "P/E",
+     "v": "≈ 31 – 34x",
+     "tone": "warn",
+     "at": 0.8
+    },
+    {
+     "do": "stat",
+     "row": 8,
+     "k": "Key trigger",
+     "v": "Tejas Mk1A deliveries",
+     "tone": "warn",
+     "at": 3.6
+    }
+   ]
+  },
+  {
+   "id": "b10",
+   "say": "अब सवाल यह कि अचानक यह तेज़ी क्यों?",
+   "caption": "Now, why the sudden strength?",
+   "tf": "1D",
+   "page": "chart",
+   "hold": 0.6
+  },
+  {
+   "id": "b11",
+   "say": "18 November को stock 4650 के support से पलटा और 7 sessions में करीब 9 percent चढ़ गया",
+   "caption": "On 18 November it bounced from support near 4,650 and rose about 9 percent in 7 sessions.",
+   "actions": [
+    {
+     "do": "measure",
+     "id": "bounce",
+     "p1": [
+      "2026-11-18",
+      "L"
+     ],
+     "p2": [
+      "last",
+      "C"
+     ],
+     "color": "blue",
+     "dur": 1.5,
+     "at": 1.6,
+     "nobars": true,
+     "until": "b13"
+    },
+    {
+     "do": "text",
+     "id": "bt",
+     "pos": [
+      "2026-11-18",
+      "L"
+     ],
+     "text": "Bounce from support",
+     "dy": 34,
+     "side": "center",
+     "color": "green",
+     "at": 5.0,
+     "until": "b12"
+    }
+   ],
+   "hold": 0.8
+  },
+  {
+   "id": "b12",
+   "say": "reports के मुताबिक पूरे defence sector में buying आई, और order book की उम्मीदों ने सहारा दिया",
+   "caption": "Reports say buying came across the whole defence sector, backed by order-book hopes.",
+   "actions": [
+    {
+     "do": "text",
+     "id": "sec",
+     "pos": [
+      "2026-11-27",
+      "H"
+     ],
+     "text": "Defence-sector buying",
+     "dx": -30,
+     "dy": -22,
+     "side": "left",
+     "color": "orange",
+     "at": 1.8,
+     "until": "b13"
+    }
+   ],
+   "hold": 0.4
+  },
+  {
+   "id": "b13",
+   "say": "अब technicals. Daily chart पर stock अगस्त से एक range में है, ऊपर 5150 और नीचे 4550",
+   "caption": "Now the technicals. On the daily chart, the stock has been in a range since August: 5,150 on top, 4,550 below.",
+   "actions": [
+    {
+     "do": "zone",
+     "id": "range",
+     "from": "2026-08-17",
+     "top": 5150,
+     "bottom": 4550,
+     "color": "gray",
+     "fill": 0.07,
+     "label": "3-month range",
+     "dur": 1.6,
+     "at": 2.4,
+     "until": "b14"
+    }
+   ],
+   "hold": 0.4
+  },
+  {
+   "id": "b14",
+   "say": "ऊपर resistance zone 5100 से 5150 है, और stock यहाँ 4 बार रुका है",
+   "caption": "The resistance zone is 5,100 to 5,150, and the stock has stalled here 4 times.",
+   "actions": [
+    {
+     "do": "zone",
+     "id": "res",
+     "from": "2026-08-17",
+     "top": 5150,
+     "bottom": 5100,
+     "color": "red",
+     "fill": 0.2,
+     "label": "Resistance 5,100 – 5,150",
+     "dy": -14,
+     "dur": 1.0,
+     "at": 1.6
+    },
+    {
+     "do": "marker",
+     "id": "rm0",
+     "pos": [
+      "2026-08-17",
+      "H"
+     ],
+     "text": "1",
+     "color": "red",
+     "dy": -18,
+     "at": 3.2,
+     "until": "b17"
+    },
+    {
+     "do": "marker",
+     "id": "rm1",
+     "pos": [
+      "2026-09-09",
+      "H"
+     ],
+     "text": "2",
+     "color": "red",
+     "dy": -18,
+     "at": 4.2,
+     "until": "b17"
+    },
+    {
+     "do": "marker",
+     "id": "rm2",
+     "pos": [
+      "2026-11-05",
+      "H"
+     ],
+     "text": "3",
+     "color": "red",
+     "dy": -18,
+     "at": 5.2,
+     "until": "b17"
+    },
+    {
+     "do": "marker",
+     "id": "rm3",
+     "pos": [
+      "2026-11-27",
+      "H"
+     ],
+     "text": "4",
+     "color": "red",
+     "dy": -18,
+     "at": 6.2,
+     "until": "b17"
+    }
+   ]
+  },
+  {
+   "id": "b15",
+   "say": "और नीचे support zone 4550 से 4650, जो 4 बार टिका",
+   "caption": "Below, the support zone is 4,550 to 4,650, and it has held 4 times.",
+   "actions": [
+    {
+     "do": "zone",
+     "id": "sup",
+     "from": "2026-09-16",
+     "top": 4650,
+     "bottom": 4550,
+     "color": "green",
+     "fill": 0.2,
+     "label": "Support 4,550 – 4,650",
+     "dy": 58,
+     "dur": 1.0,
+     "at": 1.0
+    },
+    {
+     "do": "marker",
+     "id": "sm0",
+     "pos": [
+      "2026-09-16",
+      "L"
+     ],
+     "text": "1",
+     "color": "green",
+     "dy": 20,
+     "at": 3.0,
+     "until": "b17"
+    },
+    {
+     "do": "marker",
+     "id": "sm1",
+     "pos": [
+      "2026-09-29",
+      "L"
+     ],
+     "text": "2",
+     "color": "green",
+     "dy": 20,
+     "at": 3.9,
+     "until": "b17"
+    },
+    {
+     "do": "marker",
+     "id": "sm2",
+     "pos": [
+      "2026-10-26",
+      "L"
+     ],
+     "text": "3",
+     "color": "green",
+     "dy": 20,
+     "at": 4.8,
+     "until": "b17"
+    },
+    {
+     "do": "marker",
+     "id": "sm3",
+     "pos": [
+      "2026-11-18",
+      "L"
+     ],
+     "text": "4",
+     "color": "green",
+     "dy": 20,
+     "at": 5.7,
+     "until": "b17"
+    }
+   ]
+  },
+  {
+   "id": "b16",
+   "say": "यह trend line देखिए, higher lows बन रहे हैं, यानी buyers हर dip पर जल्दी आ रहे हैं",
+   "caption": "Look at this trend line: higher lows, meaning buyers are stepping in earlier on every dip.",
+   "actions": [
+    {
+     "do": "trendline",
+     "id": "tl1",
+     "p1": [
+      "2026-09-29",
+      "L"
+     ],
+     "p2": [
+      "2026-11-18",
+      "L"
+     ],
+     "extend": true,
+     "color": "cyan",
+     "label": "Higher lows",
+     "dy": 30,
+     "dur": 1.8,
+     "at": 1.8
+    }
+   ],
+   "hold": 0.5
+  },
+  {
+   "id": "b17",
+   "say": "flat resistance और rising support मिलकर बनाते हैं ascending triangle pattern",
+   "caption": "Flat resistance plus rising support forms an ascending triangle pattern.",
+   "actions": [
+    {
+     "do": "polygon",
+     "id": "tri",
+     "points": [
+      [
+       "2026-09-29",
+       5150
+      ],
+      [
+       "end",
+       5150
+      ],
+      [
+       "end",
+       "@tl1"
+      ],
+      [
+       "2026-09-29",
+       "L"
+      ]
+     ],
+     "color": "purple",
+     "fill": 0.22,
+     "label": "Ascending triangle",
+     "dy": -8,
+     "dur": 0.8,
+     "at": 1.4,
+     "until": "b18"
+    }
+   ],
+   "hold": 0.6
+  },
+  {
+   "id": "b18",
+   "say": "moving averages भी सीधी line में हैं, 20, 50, 100 और 200 day, सब price के नीचे",
+   "caption": "The moving averages are stacked too: the 20, 50, 100 and 200 day, all below price.",
+   "actions": [
+    {
+     "do": "indicator",
+     "id": "ma_d",
+     "until": "b19",
+     "periods": [
+      20,
+      50,
+      100,
+      200
+     ],
+     "colors": [
+      "#2962ff",
+      "#ff9800",
+      "#e91e63",
+      "#ab47bc"
+     ],
+     "at": 1.0
+    }
+   ],
+   "hold": 0.6
+  },
+  {
+   "id": "b19",
+   "say": "अब weekly chart पर आइए, big picture समझने के लिए",
+   "caption": "Now the weekly chart, for the bigger picture.",
+   "tf": "1W",
+   "hold": 1.2
+  },
+  {
+   "id": "b20",
+   "say": "weekly पर भी higher lows हैं, 3500, फिर 4150, फिर 4550",
+   "caption": "The weekly chart shows higher lows too: 3,500, then 4,150, then 4,550.",
+   "actions": [
+    {
+     "do": "polyline",
+     "id": "wl",
+     "points": [
+      [
+       "2026-03-30",
+       "L"
+      ],
+      [
+       "2026-06-08",
+       "L"
+      ],
+      [
+       "2026-09-28",
+       "L"
+      ]
+     ],
+     "color": "green",
+     "label": "Higher lows",
+     "dy": 40,
+     "dx": 20,
+     "dur": 1.1,
+     "at": 1.6
+    }
+   ],
+   "hold": 0.6
+  },
+  {
+   "id": "b21",
+   "say": "और ऊपर 5150 का zone, जिसे stock ने 18 महीनों में 3 बार छुआ है, May 2025, August 2026 और अब",
+   "caption": "Above, the 5,150 zone has capped the stock 3 times in 18 months: May 2025, August 2026, and now.",
+   "actions": [
+    {
+     "do": "zone",
+     "id": "wres",
+     "from": "2025-05-12",
+     "top": 5170,
+     "bottom": 5130,
+     "color": "red",
+     "fill": 0.25,
+     "label": "Resistance 5,150 – 5,165",
+     "labelSide": "left",
+     "dy": -16,
+     "dur": 1.0,
+     "at": 1.6
+    },
+    {
+     "do": "marker",
+     "id": "wm0",
+     "pos": [
+      "2025-05-12",
+      "H"
+     ],
+     "text": "1",
+     "color": "red",
+     "dy": -20,
+     "at": 3.4
+    },
+    {
+     "do": "marker",
+     "id": "wm1",
+     "pos": [
+      "2026-08-17",
+      "H"
+     ],
+     "text": "2",
+     "color": "red",
+     "dy": -20,
+     "at": 4.6
+    },
+    {
+     "do": "marker",
+     "id": "wm2",
+     "pos": [
+      "2026-11-23",
+      "H"
+     ],
+     "text": "3",
+     "color": "red",
+     "dy": -20,
+     "at": 5.8
+    }
+   ],
+   "hold": 0.6
+  },
+  {
+   "id": "b22",
+   "say": "इसके ऊपर all-time high 5700 के पास है, यानी यहाँ से करीब 12 percent दूर",
+   "caption": "Beyond it, the all-time high is near 5,675, about 12 percent away.",
+   "actions": [
+    {
+     "do": "measure",
+     "id": "ath",
+     "p1": [
+      "last+3",
+      "C"
+     ],
+     "p2": [
+      "last+3",
+      5675
+     ],
+     "color": "blue",
+     "dur": 1.2,
+     "at": 1.4,
+     "nobars": true
+    },
+    {
+     "do": "text",
+     "id": "athl",
+     "pos": [
+      "2024-07-08",
+      "H"
+     ],
+     "text": "All-time high 5,675",
+     "dy": -22,
+     "side": "right",
+     "color": "yellow",
+     "at": 3.8
+    }
+   ],
+   "hold": 0.4
+  },
+  {
+   "id": "b23",
+   "say": "weekly पर भी price 20 और 50 week average के ऊपर है",
+   "caption": "On the weekly chart, price is above the 20 and 50 week averages as well.",
+   "actions": [
+    {
+     "do": "indicator",
+     "periods": [
+      20,
+      50
+     ],
+     "colors": [
+      "#2962ff",
+      "#ff9800"
+     ],
+     "at": 1.0
+    }
+   ],
+   "hold": 0.6
+  },
+  {
+   "id": "b24",
+   "say": "Daily पर वापस आते हैं. setup साफ़ है, daily close 5150 के ऊपर आया तो breakout होगा",
+   "caption": "Back to the daily chart. The setup is clear: a daily close above 5,150 would be a breakout.",
+   "tf": "1D",
+   "actions": [
+    {
+     "do": "hline",
+     "id": "trig",
+     "price": 5150,
+     "color": "white",
+     "dashed": true,
+     "label": "Trigger: daily close above 5,150",
+     "labelSide": "left",
+     "at": 2.6
+    }
+   ],
+   "hold": 0.5
+  },
+  {
+   "id": "b25",
+   "say": "आज की candle में ऊपर लंबी wick है, यानी sellers अब भी हैं, इसलिए confirmation का इंतज़ार ज़रूरी है",
+   "caption": "Today's candle has a long upper wick, so sellers are still active. Wait for confirmation.",
+   "actions": [
+    {
+     "do": "ellipse",
+     "id": "wick",
+     "pos": [
+      "last",
+      5110
+     ],
+     "rx": 13,
+     "ry": 34,
+     "color": "yellow",
+     "dur": 1.0,
+     "at": 1.4
+    },
+    {
+     "do": "text",
+     "id": "wt",
+     "pos": [
+      "last",
+      5245
+     ],
+     "arrow_to": [
+      "last",
+      5125
+     ],
+     "text": "Long upper wick: sellers still active",
+     "dx": -16,
+     "side": "left",
+     "color": "yellow",
+     "at": 4.0
+    }
+   ],
+   "hold": 0.4
+  },
+  {
+   "id": "b26",
+   "say": "नीचे 4600 का support zone अहम है, 4550 के नीचे टूटा तो setup fail हो जाएगा",
+   "caption": "The 4,600 support zone matters: a break below 4,550 would invalidate the setup.",
+   "actions": [
+    {
+     "do": "hline",
+     "id": "inv",
+     "price": 4550,
+     "color": "red",
+     "dashed": true,
+     "label": "Invalidation: below 4,550",
+     "labelSide": "left",
+     "at": 2.0
+    }
+   ],
+   "hold": 0.4
+  },
+  {
+   "id": "b27",
+   "say": "दोस्तों, यह सिर्फ educational purpose के लिए है, investment advice नहीं. फैसला अपनी research से लीजिए",
+   "caption": "Friends, this is for educational purposes only, not investment advice. Make your own decisions after your own research.",
+   "actions": [
+    {
+     "do": "overlay",
+     "kind": "disclaimer",
+     "at": 0.3,
+     "until": 99
+    }
+   ]
+  },
+  {
+   "id": "b28",
+   "say": "video पसंद आया तो like और subscribe कीजिए, मिलते हैं कल",
+   "caption": "If you liked the video, like and subscribe. See you tomorrow!",
+   "actions": [
+    {
+     "do": "overlay",
+     "kind": "subscribe",
+     "at": 0.3
+    }
+   ]
+  }
+ ]
+}

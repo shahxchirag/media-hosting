@@ -5,3 +5,7 @@ video/hal/narration*.wav
 video/hal/envelope.json
 video/hal/fonts/
 video/hal/*.mp4
+video/engine/build/
+video/engine/out/
+video/engine/fonts/
+video/engine/data/
