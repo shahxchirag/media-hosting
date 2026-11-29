@@ -9,3 +9,4 @@ video/engine/build/
 video/engine/out/
 video/engine/fonts/
 video/engine/data/
+__pycache__/
