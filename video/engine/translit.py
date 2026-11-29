@@ -49,6 +49,7 @@ def number(tok):
     if "." in s: a, b = s.split("."); return say_int(int(a)) + " पॉइंट " + " ".join(ONES[int(d)] if d != "0" else "ज़ीरो" for d in b)
     return say_int(int(s))
 def prep(text):
+    text = re.sub(r"\b(\d{1,2}):(\d{2})\b", lambda m: " " + num2(int(m.group(1))) + ("" if m.group(2) == "00" else " " + (num2(int(m.group(2))) if m.group(2)[0] != "0" else "ओ " + ONES[int(m.group(2)[1])])) + " ", text)
     text = re.sub(r"(\d)x\b", r"\1 times", text)
     text = text.replace("%", " percent").replace("&", " and ").replace("₹", " rupees ")
     out = []

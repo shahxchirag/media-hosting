@@ -5,16 +5,29 @@ import json, shutil, subprocess, sys, os
 from pathlib import Path
 HERE = Path(__file__).parent; ROOT = HERE.parent
 args = [a for a in sys.argv[1:] if not a.startswith("--")]; flags = {a for a in sys.argv[1:] if a.startswith("--")}
-ep_path = Path(args[0]).resolve(); name = ep_path.stem; ep = json.load(open(ep_path)); build = HERE / "build" / name; build.mkdir(parents=True, exist_ok=True)
+ep_path = Path(args[0]).resolve(); name = ep_path.stem; ep = json.load(open(ep_path))
+if ep.get("type") == "daily":                       # modular daily config -> expanded episode (beats, data-driven narration, persona)
+    sys.path.insert(0, str(HERE)); from expand import expand
+    ep_path, ep = expand(ep_path); ep_path = Path(ep_path).resolve()
+build = HERE / "build" / name; build.mkdir(parents=True, exist_ok=True)
 SEG = int(next((f.split("=")[1] for f in flags if f.startswith("--segments=")), 4))
 run = lambda *c, **k: subprocess.run([str(x) for x in c], check=True, cwd=HERE, **k)
 # 1 data
-d = HERE / "data" / f"{ep['meta']['ticker']}.json"
-if not d.exists() or "--refresh" in flags: run(sys.executable, "fetch_data.py", ep["meta"]["ticker"])
+sys.path.insert(0, str(HERE)); from datalib import load_symbol
+if "instruments" in ep:
+    syms = {}
+    for sym, ins in ep["instruments"].items():
+        d = load_symbol(ins["ticker"], intraday=ins.get("intraday", False), refresh="--refresh" in flags)
+        syms[sym] = {"name": ins.get("name", sym), "exchange": ins.get("exchange", "NSE"), "daily": d["daily"], "weekly": d["weekly"]}
+        if "intraday" in d: syms[sym]["intraday"] = [r for r in d["intraday"] if r[0][11:16] < "15:30"]
+    data = {"symbols": syms}
+else:
+    d = HERE / "data" / f"{ep['meta']['ticker']}.json"
+    if not d.exists() or "--refresh" in flags: run(sys.executable, "fetch_data.py", ep["meta"]["ticker"])
 # 2 narration (speech per beat, cached) then assemble with auto-holds
 if "--no-tts" not in flags: run(sys.executable, "tts_episode.py", ep_path)
 sys.path.insert(0, str(HERE)); from assemble import assemble
-data = json.load(open(d)); autohold = {}
+data = data if "instruments" in ep else json.load(open(d)); autohold = {}
 def bundle():
     tl = json.load(open(build / "timeline.json"))
     shutil.copy(HERE / "player.html", build / "player.html"); (build / "fonts").mkdir(exist_ok=True)

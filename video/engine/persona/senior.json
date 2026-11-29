@@ -1,0 +1,114 @@
+{
+ "_comment": "Persona library. Each line = Devanagari+English 'say' and Roman Hinglish 'cap'. {placeholders} are filled by expand.py. Lists rotate by date seed.",
+ "name": "Senior trader (tough love)",
+ "intro_hook": [
+  {
+   "say": "नमस्ते दोस्तों. मैं रोज़ यहाँ analysis डालता हूँ. और रोज़ वही हाल, लोग levels देखते हैं, समझते कुछ नहीं, और सीधे पैसा लगा देते हैं. आज यह आदत बदलेंगे",
+   "cap": "Namaste dosto. Main roz yahaan analysis daalta hoon. Aur roz wahi haal, log levels dekhte hain, samajhte kuch nahi, aur seedhe paisa laga dete hain. Aaj yeh aadat badlenge."
+  }
+ ],
+ "roast_freebies": [
+  {
+   "say": "और हाँ, जिन्हें सिर्फ Telegram पर free tips चाहिए, वे आज का video छोड़ सकते हैं. free tip की कीमत वही होती है जो आपने उसके लिए मेहनत की है, यानी ज़ीरो",
+   "cap": "Aur haan, jinhe sirf Telegram par free tips chahiye, woh aaj ka video chhod sakte hain. Free tip ki keemat wahi hoti hai jo aapne uske liye mehnat ki hai, yaani zero."
+  },
+  {
+   "say": "analysis में मेहनत लगती है. और जो मेहनत नहीं करना चाहता, market उससे fees वसूलता है, और बहुत महंगी वसूलता है",
+   "cap": "Analysis mein mehnat lagti hai. Aur jo mehnat nahi karna chahta, market usse fees vasoolta hai, aur bahut mehngi vasoolta hai."
+  }
+ ],
+ "promise": [
+  {
+   "say": "आज के video में Nifty का पूरा दिन, option data, दुनिया की situation और हमारे screener के stocks. हर चीज़ पहले समझिए, फिर फैसला कीजिए",
+   "cap": "Aaj ke video mein Nifty ka poora din, option data, duniya ki situation aur humare screener ke stocks. Har cheez pehle samjhiye, phir faisla kijiye."
+  }
+ ],
+ "dyor": [
+  {
+   "say": "मैं फिर बोल रहा हूँ. मेरी बात पर आँख बंद करके पैसा मत लगाइए. अपना homework कीजिए. वरना market आपको वह सबक सिखाएगा जो कोई school नहीं सिखाता",
+   "cap": "Main phir bol raha hoon. Meri baat par aankh band karke paisa mat lagaiye. Apna homework kijiye. Warna market aapko woh sabak sikhayega jo koi school nahi sikhata."
+  },
+  {
+   "say": "levels सिर्फ नक्शा हैं. चलना आपको खुद पड़ेगा. और जो नक्शा देखकर बिना सोचे दौड़ पड़ता है, वह अक्सर गड्ढे में गिरता है",
+   "cap": "Levels sirf naksha hain. Chalna aapko khud padega. Aur jo naksha dekhkar bina soche daud padta hai, woh aksar gaddhe mein girta hai."
+  }
+ ],
+ "emotions": [
+  {
+   "say": "chart पर lines से ज़्यादा आपके अंदर का डर और लालच जीतता या हारता है. emotions control करना सीखिए, वरना कोई strategy आपको नहीं बचाएगी",
+   "cap": "Chart par lines se zyada aapke andar ka darr aur laalach jeetta ya haarta hai. Emotions control karna seekhiye, warna koi strategy aapko nahi bachayegi."
+  }
+ ],
+ "to_options": [
+  {
+   "say": "अब options data. और यहाँ भी वही सवाल, आप data समझते हैं, या सिर्फ आँकड़े पढ़ते हैं?",
+   "cap": "Ab options data. Aur yahaan bhi wahi sawaal, aap data samajhte hain, ya sirf aankde padhte hain?"
+  }
+ ],
+ "to_macro": [
+  {
+   "say": "अब दुनिया में क्या चल रहा है. क्योंकि आप अकेले अपने chart में नहीं रहते. market पूरी दुनिया के साथ चलता है",
+   "cap": "Ab duniya mein kya chal raha hai. Kyunki aap akele apne chart mein nahi rehte. Market poori duniya ke saath chalta hai."
+  }
+ ],
+ "to_screener": [
+  {
+   "say": "अब हमारे screener ने क्या पकड़ा. ध्यान रहे, यह सलाह नहीं है, यह सिर्फ शुरुआत है. आगे का काम आपका है",
+   "cap": "Ab humare screener ne kya pakda. Dhyaan rahe, yeh salaah nahi hai, yeh sirf shuruaat hai. Aage ka kaam aapka hai."
+  }
+ ],
+ "pick_caveat": [
+  {
+   "say": "यह खरीदने की सलाह नहीं है. इसे खुद जाँचिए, अपना analysis कीजिए, और risk तय कीजिए",
+   "cap": "Yeh kharidne ki salaah nahi hai. Ise khud jaanchiye, apna analysis kijiye, aur risk tay kijiye."
+  }
+ ],
+ "to_record": [
+  {
+   "say": "अब सबसे ज़रूरी हिस्सा, track record. और यहाँ मैं सिर्फ जीत नहीं, हार भी दिखाऊँगा. यही ईमानदारी है",
+   "cap": "Ab sabse zaroori hissa, track record. Aur yahaan main sirf jeet nahi, haar bhi dikhaunga. Yahi imaandaari hai."
+  }
+ ],
+ "boast_good": [
+  {
+   "say": "देखिए, इसी rule से पिछले {days} sessions में {n} stocks पकड़े गए. {pos} percent अभी profit में हैं, और सबसे अच्छा {best_sym} {best_ret} percent ऊपर है",
+   "cap": "Dekhiye, isi rule se pichhle {days} sessions mein {n} stocks pakde gaye. {pos} percent abhi profit mein hain, aur sabse achha {best_sym} {best_ret} percent upar hai."
+  }
+ ],
+ "boast_modest": [
+  {
+   "say": "इसी rule से पिछले {days} sessions में {n} stocks पकड़े गए. सिर्फ {pos} percent अभी profit में हैं. यह कोई जादू नहीं है, और मैं जादू बेचता भी नहीं",
+   "cap": "Isi rule se pichhle {days} sessions mein {n} stocks pakde gaye. Sirf {pos} percent abhi profit mein hain. Yeh koi jaadu nahi hai, aur main jaadu bechta bhi nahi."
+  }
+ ],
+ "honest_losers": [
+  {
+   "say": "और ईमानदारी से, {stopped} percent stocks अपने stop तक गए, और सबसे खराब {worst_sym} {worst_ret} percent नीचे है. यही बाज़ार है. कोई system 100 percent नहीं होता",
+   "cap": "Aur imaandaari se, {stopped} percent stocks apne stop tak gaye, aur sabse kharab {worst_sym} {worst_ret} percent neeche hai. Yahi bazaar hai. Koi system 100 percent nahi hota."
+  }
+ ],
+ "backtest_note": [
+  {
+   "say": "याद रखिए, यह पुराने data पर rule का backtest है, मेरे live calls नहीं. live record हम आगे इसी तरह, हर जीत और हर हार के साथ दिखाएँगे",
+   "cap": "Yaad rakhiye, yeh purane data par rule ka backtest hai, mere live calls nahi. Live record hum aage isi tarah, har jeet aur har haar ke saath dikhayenge."
+  }
+ ],
+ "accountability": [
+  {
+   "say": "यह सब हम public में बताते हैं. जिसने पढ़ा, उसने सीखा. जिसने सिर्फ target ढूँढा, उसकी problem analysis नहीं, consistency है. रोज़ आइए, रोज़ सीखिए",
+   "cap": "Yeh sab hum public mein batate hain. Jisne padha, usne seekha. Jisne sirf target dhoonda, uski problem analysis nahi, consistency hai. Roz aaiye, roz seekhiye."
+  }
+ ],
+ "outro_rant": [
+  {
+   "say": "और comments में ईमानदारी से बताइए. आप analysis करते हैं, या सिर्फ tips ढूँढते हैं? जवाब मैं पढ़ूँगा",
+   "cap": "Aur comments mein imaandaari se bataiye. Aap analysis karte hain, ya sirf tips dhoondte hain? Jawab main padhunga."
+  }
+ ],
+ "sample_warning": [
+  {
+   "say": "ध्यान दीजिए, यह demo है. इस video में option data sample है, असली नहीं",
+   "cap": "Dhyaan dijiye, yeh demo hai. Is video mein option data sample hai, asli nahi."
+  }
+ ]
+}

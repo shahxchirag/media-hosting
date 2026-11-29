@@ -1,0 +1,84 @@
+{
+ "type": "daily",
+ "meta": {
+  "date": "2026-11-27",
+  "channel": "Investonks",
+  "host": "senior"
+ },
+ "persona": "senior",
+ "voice": {
+  "sample": "voice_08_m.wav",
+  "temp": 0.7,
+  "speed": 1.3
+ },
+ "instruments": {
+  "NIFTY": {
+   "ticker": "^NSEI",
+   "name": "Nifty 50",
+   "exchange": "NSE",
+   "intraday": true
+  }
+ },
+ "modules": [
+  {
+   "type": "intro"
+  },
+  {
+   "type": "nifty_wrap",
+   "symbol": "NIFTY"
+  },
+  {
+   "type": "nifty_options",
+   "chain_file": "data/chain/NIFTY.json",
+   "expiry": "2026-12-01",
+   "sample": {
+    "call_peak": 25900,
+    "put_peak": 25600
+   }
+  },
+  {
+   "type": "macro",
+   "title": "What is moving markets",
+   "note": "Sources: SIPRI (Apr 2026), Union Budget FY27 / IDSA, RBI bulletin (Oct 2026). Figures approximate.",
+   "intro_say": "चार चीज़ें, जो आज के बाज़ार को समझाती हैं",
+   "intro_cap": "Chaar cheezein, jo aaj ke bazaar ko samjhati hain.",
+   "items": [
+    {
+     "title": "Global tension",
+     "sub": "SIPRI: world military spend $2.9 trillion in 2025, 11th straight yearly rise. Europe +14%.",
+     "say": "दुनिया में defence spending लगातार 11वें साल बढ़ी. SIPRI के मुताबिक 2025 में यह 2.9 trillion dollar रही, और Europe में 14 percent की छलांग",
+     "cap": "Duniya mein defence spending lagaataar 11wein saal badhi. SIPRI ke mutabik 2025 mein yeh 2.9 trillion dollar rahi, aur Europe mein 14 percent ki chhalaang."
+    },
+    {
+     "title": "India's budget",
+     "sub": "FY27 defence ₹7.85 lakh crore (+15%). 75% of capital buying reserved for domestic firms.",
+     "say": "भारत में defence budget 7.85 lakh crore है, 15 percent ज़्यादा, और capital खरीद का 75 percent देश की कंपनियों के लिए रखा गया है",
+     "cap": "Bharat mein defence budget 7.85 lakh crore hai, 15 percent zyada, aur capital kharid ka 75 percent desh ki companies ke liye rakha gaya hai."
+    },
+    {
+     "title": "Interest rates",
+     "sub": "RBI bulletin: repo rate 5.5%. Higher rates pressure high-PE stocks.",
+     "say": "और RBI के bulletin के मुताबिक repo rate 5.5 percent है. rates ऊपर हों तो ऊँचे PE वाले stocks पर दबाव आता है",
+     "cap": "Aur RBI ke bulletin ke mutabik repo rate 5.5 percent hai. Rates upar hon toh unche PE wale stocks par dabaav aata hai."
+    },
+    {
+     "title": "Rotation today",
+     "sub": "Nifty fell over 1%, while defence names like HAL and BEL closed higher.",
+     "say": "और आज Nifty 1 percent से ज़्यादा गिरा, पर HAL और BEL जैसे defence stocks ऊपर बंद हुए. यह पैसे का एक sector से दूसरे में जाना, यानी rotation जैसा दिखता है",
+     "cap": "Aur aaj Nifty 1 percent se zyada gira, par HAL aur BEL jaise defence stocks upar band hue. Yeh paise ka ek sector se doosre mein jaana, yaani rotation jaisa dikhta hai."
+    }
+   ]
+  },
+  {
+   "type": "screener",
+   "count": 3
+  },
+  {
+   "type": "track_record",
+   "lookback": 110
+  },
+  {
+   "type": "outro"
+  }
+ ]
+}

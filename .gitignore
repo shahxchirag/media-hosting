@@ -10,3 +10,6 @@ video/engine/out/
 video/engine/fonts/
 video/engine/data/
 __pycache__/
+video/engine/data/tracker.json
+video/engine/data/chain/
+video/episodes/_built/

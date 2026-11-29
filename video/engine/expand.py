@@ -1,0 +1,203 @@
+"""daily config (modules) -> full episode JSON (beats + data). python expand.py ../episodes/daily-2026-11-27.json
+Modules: intro, nifty_wrap, nifty_options, macro, screener, track_record, outro. Narration is data-driven; persona lines come from persona/<name>.json."""
+import json, random, sys, datetime as dt
+from pathlib import Path
+from datalib import load_symbol
+from analysis import intraday_facts, daily_facts
+from analyze import swings
+import chainlib, screenlib, tracker
+HERE = Path(__file__).parent
+n0 = lambda x: f"{x:,.0f}"; sp = lambda x: str(int(round(x)))
+LESSONS = {
+ "opening_range": ("Opening range", "Pehle 15 minute ka high/low din ka pehla battlefield hai. Din ka high yahin ban jaye, toh subah ke buyers trap ho sakte hain."),
+ "close_location": ("Where the day closed", "Close day ki range ke upar ho toh buyers ka control, neeche ho toh sellers ka. Close low ke paas matlab kal bhi dabaav ho sakta hai."),
+ "prev_day_low": ("Prev day high/low", "Pichhle din ka low tootna sirf ek line nahi, wahan stop-loss bhi trigger hote hain. Isliye move tez ho jata hai."),
+ "oi_basics": ("OI basics", "OI = kitne contracts khule hain. Call writer maanta hai bhaav upar nahi jayega, put writer maanta hai neeche nahi jayega."),
+ "pcr": ("PCR", "PCR = put OI ÷ call OI. Ek signal hai, prediction nahi. Extremes zyada maayne rakhte hain."),
+ "walls": ("OI walls", "Sabse zyada call OI = ceiling, sabse zyada put OI = floor. Walls map hain, entry signal nahi."),
+ "oi_change": ("OI change", "Naya OI batata hai ki aaj ke traders lines kahaan kheench rahe hain. Total OI purani kahaani hai."),
+ "max_pain": ("Max pain", "Woh strike jahan option buyers ka nuksaan sabse zyada. Expiry ke paas bhaav kabhi kabhi wahan kheenchta hai, hamesha nahi."),
+ "price_oi": ("Price + OI together", "Price up + OI up = long buildup. Price down + OI up = short buildup. Price up + OI down = short covering. Price down + OI down = long unwinding."),
+ "breakout": ("Breakout needs volume", "Resistance ke upar close tab matter karta hai jab volume average se zyada ho. Kam volume ka breakout aksar fail hota hai."),
+ "near": ("Coiled near a level", "Level ke bilkul neeche volume ke saath tikna matlab pressure ban raha hai. Confirmation = level ke upar daily close."),
+}
+class Builder:
+    def __init__(s, persona, seed): s.B = []; s.P = persona; s.rnd = random.Random(seed); s.n = 0; s.lessons_used = []
+    def id(s, p): s.n += 1; return f"{p}{s.n:02d}"
+    def beat(s, say, cap, p="b", **kw): b = {"id": s.id(p), "say": say, "caption": cap}; b.update({k: v for k, v in kw.items() if v is not None}); s.B.append(b); return b
+    def persona(s, key, p="p", **fmt):
+        l = s.rnd.choice(s.P[key]); say, cap = l["say"].format(**fmt), l["cap"].format(**fmt); return s.beat(say, cap, p)
+    @staticmethod
+    def L(key, at=0.4): t, x = LESSONS[key]; return {"do": "lesson", "title": t, "text": x, "at": at}
+def hl(price, label, color, at, dashed=True, side="left", id=None): return {"do": "hline", "price": round(price, 1), "color": color, "dashed": dashed, "label": label, "labelSide": side, "at": at, **({"id": id} if id else {})}
+
+# ------------------------------------------------------------------ modules
+def mod_intro(b, cfg, ctx):
+    b.persona("intro_hook"); b.persona("roast_freebies"); b.persona("promise")
+def mod_nifty(b, cfg, ctx):
+    sym = cfg.get("symbol", "NIFTY"); d = ctx["data"][sym]; f = ctx["nifty_facts"]; rows = d["daily"]; df = daily_facts(rows); last = df["last"]; sma = df["sma"]
+    H30 = max(r[2] for r in rows[-31:-1]); L30 = min(r[3] for r in rows[-31:-1]); pos = round((last["close"] - L30) / (H30 - L30) * 100); up = last["chg_pct"] > 0
+    ids = []
+    x = b.beat(f"सबसे पहले Nifty का daily chart. आज Nifty {sp(last['close'])} पर बंद हुआ, यानी {abs(last['chg_pct'])} percent {'ऊपर' if up else 'नीचे'}. और यह अपने 20 DMA {sp(sma[20])} के {'ऊपर' if last['close'] > sma[20] else 'नीचे'} है",
+      f"Sabse pehle Nifty ka daily chart. Aaj Nifty {n0(last['close'])} par band hua, yaani {abs(last['chg_pct'])} percent {'upar' if up else 'neeche'}. Aur yeh apne 20 DMA {n0(sma[20])} ke {'upar' if last['close'] > sma[20] else 'neeche'} hai.",
+      "n", symbol=sym, tf="1D", actions=[{"do": "indicator", "periods": [20, 50], "colors": ["#2962ff", "#ff9800"], "at": 1.6, "id": "nm", "until": "__after_nifty__"}, {"do": "hover", "pos": ["last", "C"], "dur": 2, "at": 4.2}]); ids.append(x["id"])
+    x = b.beat(f"पिछले 30 sessions की range {sp(L30)} से {sp(H30)} है. आज का भाव इस range के {pos} percent पर है. यानी {'ऊपरी' if pos > 66 else 'निचले' if pos < 34 else 'बीच के'} हिस्से में",
+      f"Pichhle 30 sessions ki range {n0(L30)} se {n0(H30)} hai. Aaj ka bhaav is range ke {pos} percent par hai. Yaani {'upari' if pos > 66 else 'nichle' if pos < 34 else 'beech ke'} hisse mein.",
+      "n", actions=[hl(H30, f"30-day high {n0(H30)}", "red", 1.8, id="n_h30", ), hl(L30, f"30-day low {n0(L30)}", "green", 3.6, id="n_l30")]); 
+    for a in x["actions"]: a["until"] = "__after_nifty__"
+    # ---- 5-minute session
+    gap_dir = "gap down" if f["gap"] < 0 else "gap up"; first_dt = f["bars"][0][0]
+    x = b.beat(f"अब अंदर चलते हैं, 5 minute chart पर. कल का close {sp(f['prev_close'])}, आज open {sp(f['open'])}, यानी {abs(round(f['gap']))} points का {gap_dir}",
+      f"Ab andar chalte hain, 5 minute chart par. Kal ka close {n0(f['prev_close'])}, aaj open {n0(f['open'])}, yaani {abs(round(f['gap']))} points ka {gap_dir}.",
+      "n", tf="5m", actions=[hl(f["prev_close"], f"Prev close {n0(f['prev_close'])}", "gray", 1.8, id="n_pc"), {"do": "hover", "pos": [first_dt, "C"], "dur": 2, "at": 4.0}])
+    x["actions"][0]["until"] = "__after_nifty__"
+    hi_dt = next(r[0] for r in f["bars"] if r[2] == f["high"]); lo_dt = next(r[0] for r in f["bars"] if r[3] == f["low"]); early_high = f["high_time"] <= "09:45"
+    third_dt = f["bars"][2][0]
+    acts = [{"do": "zone", "id": "n_orb", "from": first_dt, "to": third_dt, "top": round(f["orb_high"], 1), "bottom": round(f["orb_low"], 1), "color": "blue", "fill": .18, "label": "ORB", "dy": -14, "dur": 1.0, "at": 1.8, "until": "__after_nifty__"},
+            {"do": "text", "id": "n_dh", "pos": [hi_dt, "H"], "text": f"Day high {n0(f['high'])} ({f['high_time']})", "dy": -22, "dx": 12, "side": "right", "color": "red", "at": 4.0, "until": "__after_nifty__"}, b.L("opening_range", 0.5)]
+    tail = "दिन का high सुबह ही बन गया, यानी सुबह के खरीदार फँस गए" if early_high else f"दिन का high {f['high_time']} पर बना"
+    tailc = "Din ka high subah hi ban gaya, yaani subah ke kharidaar phans gaye" if early_high else f"Din ka high {f['high_time']} par bana"
+    b.beat(f"पहले 15 minute में भाव {sp(f['orb_low'])} से {sp(f['orb_high'])} के बीच रहा. और {tail}", f"Pehle 15 minute mein bhaav {n0(f['orb_low'])} se {n0(f['orb_high'])} ke beech raha. Aur {tailc}.", "n", actions=acts)
+    if f["broke_prev_low_at"]:
+        brk = next(r[0] for r in f["bars"] if r[0][11:16] == f["broke_prev_low_at"])
+        b.beat(f"फिर {f['broke_prev_low_at']} के आसपास कल का low {sp(f['prev_day']['low'])} टूट गया. जब पिछले दिन का low टूटता है, तो नए sellers भी आते हैं और stop-loss भी चलते हैं",
+          f"Phir {f['broke_prev_low_at']} ke aaspaas kal ka low {n0(f['prev_day']['low'])} toot gaya. Jab pichhle din ka low tootta hai, toh naye sellers bhi aate hain aur stop-loss bhi chalte hain.", "n",
+          actions=[{**hl(f["prev_day"]["low"], f"Prev day low {n0(f['prev_day']['low'])}", "orange", 1.8, id="n_pdl"), "until": "__after_nifty__"}, {"do": "text", "id": "n_brk", "pos": [brk, "L"], "text": f"Broke prev low {f['broke_prev_low_at']}", "dy": 30, "side": "center", "color": "orange", "at": 3.8, "until": "__after_nifty__"}, b.L("prev_day_low", 0.5)])
+    ph = f["phases"]
+    b.beat(f"दोपहर में भाव {sp(ph['midday']['lo'])} से {sp(ph['midday']['hi'])} के बीच घूमता रहा, और आखिरी घंटे में नया low {sp(f['low'])} {f['low_time']} पर बना",
+      f"Dopahar mein bhaav {n0(ph['midday']['lo'])} se {n0(ph['midday']['hi'])} ke beech ghoomta raha, aur aakhri ghante mein naya low {n0(f['low'])} {f['low_time']} par bana.", "n",
+      actions=[{"do": "measure", "id": "n_meas", "p1": [hi_dt, "H"], "p2": [lo_dt, "L"], "color": "red", "dur": 1.6, "at": 1.8, "nobars": True, "until": "__after_nifty__"}, {"do": "text", "id": "n_dl", "pos": [lo_dt, "L"], "text": f"Day low {n0(f['low'])} ({f['low_time']})", "dy": 26, "side": "center", "color": "green", "at": 4.2, "until": "__after_nifty__"}])
+    cp = f["close_in_range_pct"]; verdict = ("high के पास, यानी buyers का control", "high ke paas, yaani buyers ka control") if cp >= 70 else (("low के पास, यानी sellers का control", "low ke paas, yaani sellers ka control") if cp <= 30 else ("बीच में, यानी कोई साफ control नहीं", "beech mein, yaani koi saaf control nahi"))
+    b.beat(f"आज Nifty दिन की range के {cp} percent पर बंद हुआ, {verdict[0]}. close कहाँ हुआ, यह दिन का असली फैसला बताता है", f"Aaj Nifty din ki range ke {cp} percent par band hua, {verdict[1]}. Close kahaan hua, yeh din ka asli faisla batata hai.", "n", actions=[b.L("close_location", 0.5)])
+    b.persona("emotions")
+    return ids
+def mod_options(b, cfg, ctx):
+    f = ctx["nifty_facts"]; c = ctx["chain"]; cor = chainlib.correlate(c, f); b.persona("to_options"); exp_d = dt.date.fromisoformat(c["expiry"]) if c.get("expiry") else None; exp_t = (str(exp_d.day) + " " + exp_d.strftime("%B")) if exp_d else "weekly"
+    ids = {}
+    b.beat(f"यह Nifty की option chain है, expiry {exp_t}. OI यानी open interest, कितने contracts अभी खुले हैं. ज़्यादातर बड़े players option बेचते हैं, यानी writers. call writer मानता है भाव ऊपर नहीं जाएगा, और put writer मानता है भाव नीचे नहीं जाएगा",
+      f"Yeh Nifty ki option chain hai, expiry {c['expiry']}. OI yaani open interest, kitne contracts abhi khule hain. Zyadatar bade players option bechte hain, yaani writers. Call writer maanta hai bhaav upar nahi jayega, aur put writer maanta hai bhaav neeche nahi jayega.",
+      "o", page="chain", actions=[b.L("oi_basics", 0.6)] + ([{"do": "mark", "target": "tile:spot", "at": 3.0}] if False else []))
+    if c.get("sample"): b.persona("sample_warning", "o")
+    pcr = c["pcr"]; low = pcr < 1
+    b.beat(f"PCR यानी put OI भाग call OI, आज {pcr}. {'1 से नीचे का मतलब, call writing ज़्यादा है, यानी ऊपर की छत ज़्यादा मज़बूत' if low else '1 से ऊपर का मतलब, put writing ज़्यादा है, यानी नीचे की ज़मीन ज़्यादा मज़बूत'}. पर PCR सिर्फ एक संकेत है, भविष्यवाणी नहीं",
+      f"PCR yaani put OI bhaag call OI, aaj {pcr}. {'1 se neeche ka matlab, call writing zyada hai, yaani upar ki chhat zyada mazboot' if low else '1 se upar ka matlab, put writing zyada hai, yaani neeche ki zameen zyada mazboot'}. Par PCR sirf ek sanket hai, bhavishyavaani nahi.",
+      "o", actions=[{"do": "mark", "target": "tile:pcr", "at": 2.0}, b.L("pcr", 0.5)])
+    cw, pw = c["call_wall"], c["put_wall"]
+    b.beat(f"सबसे ज़्यादा call OI {sp(cw)} पर है, यानी ऊपर की छत. सबसे ज़्यादा put OI {sp(pw)} पर, यानी नीचे की ज़मीन. यह दोनों मिलकर वह range बनाते हैं जिसमें writers भाव को रखना चाहते हैं",
+      f"Sabse zyada call OI {n0(cw)} par hai, yaani upar ki chhat. Sabse zyada put OI {n0(pw)} par, yaani neeche ki zameen. Yeh dono milkar woh range banate hain jisme writers bhaav ko rakhna chahte hain.",
+      "o", actions=[{"do": "unmark", "at": 0.1}, {"do": "mark", "target": f"call:{cw}", "at": 1.6}, {"do": "mark", "target": f"put:{pw}", "at": 3.4}, b.L("walls", 0.5)])
+    tc, tp = c["top_call_add"], c["top_put_add"]
+    b.beat(f"आज सबसे ज़्यादा नई call writing {sp(tc['strike'])} पर हुई, {round(tc['chg']/1e5,1)} lakh, और नई put writing {sp(tp['strike'])} पर, {round(tp['chg']/1e5,1)} lakh. नया OI बताता है कि आज के traders अपनी lines कहाँ खींच रहे हैं",
+      f"Aaj sabse zyada nayi call writing {n0(tc['strike'])} par hui, {round(tc['chg']/1e5,1)} lakh, aur nayi put writing {n0(tp['strike'])} par, {round(tp['chg']/1e5,1)} lakh. Naya OI batata hai ki aaj ke traders apni lines kahaan kheench rahe hain.",
+      "o", actions=[{"do": "unmark", "at": 0.1}, {"do": "mark", "target": f"call:{tc['strike']}", "at": 1.8}, {"do": "mark", "target": f"put:{tp['strike']}", "at": 3.6}, b.L("oi_change", 0.5)])
+    b.beat(f"और max pain {sp(c['max_pain'])}. यह वह strike है जहाँ option buyers का सबसे ज़्यादा नुकसान होता है. expiry के पास भाव अक्सर यहाँ खिंचता है, पर हर बार नहीं",
+      f"Aur max pain {n0(c['max_pain'])}. Yeh woh strike hai jahaan option buyers ka sabse zyada nuksaan hota hai. Expiry ke paas bhaav aksar yahaan kheenchta hai, par har baar nahi.",
+      "o", actions=[{"do": "unmark", "at": 0.1}, {"do": "mark", "target": "tile:maxpain", "at": 1.8}, b.L("max_pain", 0.5)])
+    # ---- correlate with the 5m chart
+    first_dt = f["bars"][0][0]; hi_ok = cor["high_respected_call_wall"]; lo_ok = cor["low_respected_put_wall"]
+    brk_pw = next((r[0][11:16] for r in f["bars"] if r[3] < pw - 1), None)
+    t1 = (f"दिन का high {sp(f['high'])} call wall {sp(cw)} से {abs(round(cor['high_vs_call_wall']))} points नीचे रहा, यानी छत टिकी" if hi_ok else f"दिन का high {sp(f['high'])} call wall {sp(cw)} के ऊपर निकला, यानी छत टूटी")
+    t1c = (f"Din ka high {n0(f['high'])} call wall {n0(cw)} se {abs(round(cor['high_vs_call_wall']))} points neeche raha, yaani chhat tiki" if hi_ok else f"Din ka high {n0(f['high'])} call wall {n0(cw)} ke upar nikla, yaani chhat tooti")
+    t2 = (f"और low {sp(f['low'])} put wall {sp(pw)} के ऊपर टिका, यानी ज़मीन बची" if lo_ok else f"पर low {sp(f['low'])} put wall {sp(pw)} के {abs(round(cor['low_vs_put_wall']))} points नीचे गया{(', ' + brk_pw + ' के आसपास') if brk_pw else ''}, यानी ज़मीन टूटी")
+    t2c = (f"Aur low {n0(f['low'])} put wall {n0(pw)} ke upar tika, yaani zameen bachi" if lo_ok else f"Par low {n0(f['low'])} put wall {n0(pw)} ke {abs(round(cor['low_vs_put_wall']))} points neeche gaya{(', ' + brk_pw + ' ke aaspaas') if brk_pw else ''}, yaani zameen tooti")
+    end = "जब ज़मीन टूटती है, तो put writers को नुकसान होता है और वे hedge करते हैं, जिससे selling और तेज़ हो सकती है" if not lo_ok else "जब ज़मीन टिकती है, तो put writers निश्चिंत रहते हैं, और वहाँ से bounce मिलना आसान होता है"
+    endc = "Jab zameen tootti hai, toh put writers ko nuksaan hota hai aur woh hedge karte hain, jisse selling aur tez ho sakti hai" if not lo_ok else "Jab zameen tikti hai, toh put writers nishchint rehte hain, aur wahaan se bounce milna aasan hota hai"
+    b.beat(f"अब इन्हें chart से जोड़िए. {t1}", f"Ab inhe chart se jodiye. {t1c}.", "o", page="chart", symbol="NIFTY", tf="5m", actions=[{**hl(cw, f"Call wall {n0(cw)}", "red", 2.0, id="o_cw"), "labelSide": "right"}, {**hl(c["max_pain"], f"Max pain {n0(c['max_pain'])}", "yellow", 3.8, dashed=True, id="o_mp"), "labelSide": "right"}])
+    for a in b.B[-1]["actions"]: a["until"] = "__after_options__"
+    b.beat(f"{t2}. {end}", f"{t2c}. {endc}.", "o", actions=[hl(pw, f"Put wall {n0(pw)}", "green", 1.8, id="o_pw", ), {"do": "text", "id": "o_pwt", "pos": [f["bars"][len(f["bars"]) // 2][0], pw], "text": "Floor" if lo_ok else "Floor broke", "dy": 22 if not lo_ok else -22, "side": "center", "color": "green" if lo_ok else "red", "at": 3.6}])
+    for a in b.B[-1]["actions"]: a["until"] = "__after_options__"
+    b.beat("options trader के लिए सबक. walls को entry signal मत समझिए, उन्हें नक्शा समझिए. और OI को हमेशा price के साथ पढ़िए, अकेला OI आधी कहानी है",
+      "Options trader ke liye sabak. Walls ko entry signal mat samajhiye, unhe naksha samajhiye. Aur OI ko hamesha price ke saath padhiye, akela OI aadhi kahaani hai.", "o", actions=[b.L("price_oi", 0.5)])
+    b.persona("dyor")
+def mod_macro(b, cfg, ctx):
+    b.persona("to_macro"); items = cfg["items"]; steps = []; first = b.B[-1]
+    chain_beat = b.beat(cfg.get("intro_say", "बड़ी तस्वीर देखिए"), cfg.get("intro_cap", "Badi tasveer dekhiye."), "m", actions=[{"do": "overlay", "kind": "chain", "title": cfg.get("title", "What is moving markets"), "steps": steps, "note": cfg.get("note", ""), "at": 1.0, "until": "__after_macro__"}])
+    for it in items:
+        bt = b.beat(it["say"], it["cap"], "m"); steps.append({"beat": bt["id"], "at": it.get("at", 1.0), "title": it["title"], "sub": it["sub"]})
+def mod_screener(b, cfg, ctx):
+    U = ctx["universe"]; strict = screenlib.screen(U, cfg.get("params")); relaxed = screenlib.screen(U, {"near_pct": 3.5, "near_vol_x": 1.1, "breakout_vol_x": 1.2, **(cfg.get("params") or {})})
+    picks = strict[:cfg.get("count", 3)]; shown = (strict + [r for r in relaxed if r["sym"] not in {s["sym"] for s in strict}])[:9]
+    ctx["picks"] = picks; b.persona("to_screener")
+    rows = [{"sym": r["sym"], "pick": r["sym"] in {p["sym"] for p in picks}, "vals": [f"{r['close']:,.1f}", f"{r['chg']:+.2f}%", f"{r['vol_x']:.1f}x", f"{r['rsi']:.0f}", f"{r['h20']:,.1f}", f"{r['gap52']:+.1f}%"]} for r in shown]
+    ctx["screener_page"] = {"title": "Screener · Breakout with volume", "short": "Breakout", "rules": ["Close above 20-day high (or within 1.5%)", "Volume ≥ 1.5x 20-day avg", "Above 50-DMA", "RSI 55 to 80"], "universe": f"{len(U)} large/mid caps", "cols": ["Symbol", "Close", "Chg %", "Volume x avg", "RSI", "20D high", "vs 52W high"], "rows": rows,
+                              "note": "Rows without a SCREEN MATCH tag only partly match (relaxed filters). This is a screen, not advice."}
+    pk = ", ".join(p["sym"] for p in picks)
+    acts = [{"do": "mark", "target": f"row:{p['sym']}", "at": 2.4 + i * 1.6} for i, p in enumerate(picks)]
+    b.beat(f"यह हमारा screener है. rules सीधे हैं. 20 दिन के high के ऊपर या उसके बहुत पास close, volume average से डेढ़ गुना, 50 DMA के ऊपर, और RSI 55 से 80. आज {len(picks)} stocks पूरी तरह match हुए: {pk}",
+      f"Yeh humara screener hai. Rules seedhe hain. 20 din ke high ke upar ya uske bahut paas close, volume average se dedh guna, 50 DMA ke upar, aur RSI 55 se 80. Aaj {len(picks)} stocks poori tarah match hue: {pk}.", "s", page="screener", actions=acts)
+    for k, p in enumerate(picks):
+        near = p["kind"] == "near"; sym = p["sym"]
+        b.beat(f"{sym}. आज {abs(p['chg'])} percent {'ऊपर' if p['chg'] > 0 else 'नीचे'}, volume average से {p['vol_x']} गुना, RSI {sp(p['rsi'])}. " + (f"यह अभी breakout नहीं है, 20 दिन के high {sp(p['h20'])} से {abs(p['dist20'])} percent नीचे है" if near else f"यह 20 दिन के high {sp(p['h20'])} के ऊपर बंद हुआ है, यानी breakout"),
+          f"{sym}. Aaj {abs(p['chg'])} percent {'upar' if p['chg'] > 0 else 'neeche'}, volume average se {p['vol_x']} guna, RSI {sp(p['rsi'])}. " + (f"Yeh abhi breakout nahi hai, 20 din ke high {n0(p['h20'])} se {abs(p['dist20'])} percent neeche hai." if near else f"Yeh 20 din ke high {n0(p['h20'])} ke upar band hua hai, yaani breakout."),
+          "s", page="chart", symbol=sym, tf="1D", actions=[b.L("near" if near else "breakout", 0.5), hl(p["h20"], f"20-day high {n0(p['h20'])}", "white", 4.8, id=f"sh{k}"), {"do": "volhl", "pos": ["last", 0], "color": "yellow", "text": f"{p['vol_x']}x volume", "at": 6.8, "id": f"sv{k}"}, {"do": "indicator", "periods": [50], "colors": ["#ff9800"], "at": 8.4, "id": f"sm{k}", "until": f"__after_pick{k}__"}])
+        for a in b.B[-1]["actions"]: a["until"] = a.get("until") or f"__after_pick{k}__"
+        b.beat(f"यह कब गलत माना जाएगा? पिछले 10 दिन का low {sp(p['stop'])}. उसके नीचे बंद हुआ, तो setup खत्म. {'' if k else ''}",
+          f"Yeh kab galat maana jayega? Pichhle 10 din ka low {n0(p['stop'])}. Uske neeche band hua, toh setup khatam.", "s", actions=[{**hl(p["stop"], f"Invalid below {n0(p['stop'])}", "red", 1.8, id=f"si{k}"), "until": f"__after_pick{k}__"}])
+        if k == 0: b.persona("pick_caveat", "s")
+        ctx.setdefault("pick_after", []).append(b.B[-1]["id"])
+    return picks
+def mod_record(b, cfg, ctx):
+    U = ctx["universe"]; ev = screenlib.backtest(U, cfg.get("params"), lookback=cfg.get("lookback", 110)); S = screenlib.summarize(ev); rnd = random.Random(ctx["seed"])
+    srt = sorted(ev, key=lambda e: e["ret"]); show = srt[:4] + srt[-4:] + rnd.sample(srt[4:-4], 3); show = sorted(show, key=lambda e: e["date"])
+    tone = lambda e: "good" if e["ret"] > 0 else "bad"; rows = [{"sym": e["sym"], "date": e["date"], "entry": f"{e['entry']:,.1f}", "now": f"{e['now']:,.1f}", "ret": f"{e['ret']:+.1f}%", "status": {"Worked": "Hit +5% first", "Stopped": "Hit stop first", "Open": "Still open"}[e["outcome"]], "tone": tone(e)} for e in show]
+    pos = round(100 * S["positive_now"] / S["n"]); stopped_pct = round(100 * S["stopped"] / S["n"]); good = pos >= 55
+    ctx["record_page"] = {"title": "Track record: every flag, winners and losers", "sub": f"Backtest of the same screen over the last {cfg.get('lookback',110)} sessions. Not live calls.", "summary": [
+        {"k": "Stocks flagged", "v": str(S["n"])}, {"k": "Hit +5% before stop", "v": f"{S['worked_pct']}%", "tone": "good"}, {"k": "Hit stop first", "v": f"{stopped_pct}%", "tone": "bad"}, {"k": "Avg return to date", "v": f"{S['avg_ret']:+.1f}%", "tone": "good" if S["avg_ret"] > 0 else "bad"}],
+        "rows": rows, "note": f"Shown: 4 best, 4 worst and 3 random of {S['n']}. Current large/mid-cap list (survivorship bias possible). Past performance does not guarantee future results."}
+    best, worst = S["best"], S["worst"]; b.persona("to_record")
+    b.beat(f"यह पुराने data पर हमारे screener का backtest है. कुल {S['n']} stocks पकड़े गए. {S['worked_pct']} percent अपने stop से पहले 5 percent ऊपर गए, और {stopped_pct} percent stop तक गए",
+      f"Yeh purane data par humare screener ka backtest hai. Kul {S['n']} stocks pakde gaye. {S['worked_pct']} percent apne stop se pehle 5 percent upar gaye, aur {stopped_pct} percent stop tak gaye.", "r", page="record", actions=[{"do": "mark", "target": "sum:0", "at": 1.8}, {"do": "mark", "target": "sum:1", "at": 3.4}, {"do": "mark", "target": "sum:2", "at": 5.0}])
+    fm = dict(days=cfg.get("lookback", 110), n=S["n"], pos=pos, best_sym=best["sym"], best_ret=best["ret"], worst_sym=worst["sym"], worst_ret=abs(worst["ret"]), stopped=stopped_pct)
+    bkey = next(r for r in rows if r["sym"] == best["sym"] and r["date"] == best["date"]); wkey = next(r for r in rows if r["sym"] == worst["sym"] and r["date"] == worst["date"])
+    bb = b.persona("boast_good" if good else "boast_modest", "r", **fm); bb["actions"] = [{"do": "unmark", "at": 0.1}, {"do": "mark", "target": f"rec:{best['sym']}:{best['date']}", "at": 3.0}]
+    bl = b.persona("honest_losers", "r", **fm); bl["actions"] = [{"do": "unmark", "at": 0.1}, {"do": "mark", "target": f"rec:{worst['sym']}:{worst['date']}", "at": 3.0}]
+    b.persona("backtest_note", "r"); b.persona("accountability", "r")
+def mod_outro(b, cfg, ctx):
+    rec = cfg.get("recap") or [{"text": "Din ki range mein close kahaan hua, yeh dikhata hai ki control kiska tha."}, {"text": "OI walls naksha hain, signal nahi. Price ke saath padhiye."}, {"text": "Screener shuruaat hai. Analysis aur risk aapka kaam hai."}]
+    steps = [{"beat": "__RECAP__", "at": 2.0 + i * 3.2, "text": r["text"]} for i, r in enumerate(rec)]
+    b.persona("emotions", "x"); rb = b.beat("आज की सीख. 1, दिन का close बताता है कि control किसका था. 2, OI walls नक्शा हैं, signal नहीं. 3, screener शुरुआत है, analysis और risk आपका काम है",
+      "Aaj ki seekh. 1, din ka close batata hai ki control kiska tha. 2, OI walls naksha hain, signal nahi. 3, screener shuruaat hai, analysis aur risk aapka kaam hai.", "x")
+    for s_ in steps: s_["beat"] = rb["id"]
+    rb["actions"] = [{"do": "overlay", "kind": "recap", "title": "Aaj ki 3 seekh", "steps": steps, "at": 0.4, "until": "__after_recap__"}]
+    b.persona("outro_rant", "x"); b.beat("यह सिर्फ educational purpose के लिए है, investment advice नहीं. फैसला अपनी research से लीजिए", "Yeh sirf educational purpose ke liye hai, investment advice nahi. Faisla apni research se lijiye.", "x", actions=[{"do": "overlay", "kind": "disclaimer", "at": 0.3, "until": "__after_disc__"}])
+    b.beat("कल फिर एक नया दिन और एक नया सबक. subscribe कीजिए, और homework करके आइए", "Kal phir ek naya din aur ek naya sabak. Subscribe kijiye, aur homework karke aaiye.", "x", actions=[{"do": "overlay", "kind": "subscribe", "at": 0.3}])
+MODULES = {"intro": mod_intro, "nifty_wrap": mod_nifty, "nifty_options": mod_options, "macro": mod_macro, "screener": mod_screener, "track_record": mod_record, "outro": mod_outro}
+
+def expand(cfg_path):
+    cfg = json.load(open(cfg_path)); persona = json.load(open(HERE / "persona" / (cfg.get("persona", "senior") + ".json"))); date = cfg["meta"]["date"]; seed = int(date.replace("-", ""))
+    b = Builder(persona, seed); ctx = {"seed": seed, "data": {}}; instruments = {}
+    for sym, ins in cfg["instruments"].items():
+        d = load_symbol(ins["ticker"], intraday=ins.get("intraday", False)); ctx["data"][sym] = d; instruments[sym] = ins
+    if "NIFTY" in ctx["data"] and "intraday" in ctx["data"]["NIFTY"]:
+        d = ctx["data"]["NIFTY"]; ctx["nifty_facts"] = intraday_facts(d["intraday"], d["prev_close"], d["daily"][-2]); d["intraday"] = [r for r in d["intraday"] if r[0][11:16] < "15:30"]
+    mods = cfg["modules"]
+    if any(m["type"] in ("screener", "track_record") for m in mods): ctx["universe"] = screenlib.load_universe()
+    for m in mods:
+        if m["type"] == "nifty_options":
+            f = Path(HERE / m["chain_file"]) if m.get("chain_file") else None
+            if f and f.exists(): ctx["chain"] = chainlib.analyze_chain(json.load(open(f)))
+            else:
+                sp_ = m.get("sample", {}); d = ctx["data"]["NIFTY"]; ctx["chain"] = chainlib.analyze_chain(chainlib.sample_chain(d["daily"][-1][4], date, m.get("expiry", ""), sp_.get("call_peak", d["daily"][-1][4] + 250), sp_.get("put_peak", d["daily"][-1][4] - 50)))
+    marks = {}
+    for m in mods:
+        start = len(b.B); MODULES[m["type"]](b, m, ctx); marks[m["type"]] = (start, len(b.B))
+    # picks need their instruments loaded for the player
+    for p in ctx.get("picks", []): instruments[p["sym"]] = {"ticker": p["sym"] + ".NS", "name": p["sym"], "exchange": "NSE"}
+    # resolve placeholders ('__after_xxx__') to the id of the beat that follows the module
+    B = b.B; nxt = lambda end: B[end]["id"] if end < len(B) else "zz_end"
+    rep = {"__after_nifty__": nxt(marks["nifty_wrap"][1]) if "nifty_wrap" in marks else None, "__after_options__": nxt(marks["nifty_options"][1]) if "nifty_options" in marks else None, "__after_macro__": nxt(marks["macro"][1]) if "macro" in marks else None}
+    for k, pid in enumerate(ctx.get("pick_after", [])): rep[f"__after_pick{k}__"] = nxt(next(i for i, x in enumerate(B) if x["id"] == pid) + 1)
+    last = B[-1]["id"]; rep["__after_recap__"] = next(x["id"] for i, x in enumerate(B) if x["id"] > "" and any(a.get("kind") == "recap" for a in x.get("actions", [])) and False) if False else None
+    recap_i = next(i for i, x in enumerate(B) if any(a.get("kind") == "recap" for a in x.get("actions", []))) if "outro" in marks else None
+    if recap_i is not None: rep["__after_recap__"] = B[recap_i + 2]["id"]; rep["__after_disc__"] = B[recap_i + 3]["id"]
+    for x in B:
+        for a in x.get("actions", []):
+            if isinstance(a.get("until"), str) and a["until"] in rep: a["until"] = rep[a["until"]]
+    ep = {"meta": {**cfg["meta"], "symbol": "NIFTY", "name": "Nifty 50", "exchange": "NSE", "ticker": "^NSEI"}, "voice": cfg.get("voice", {"sample": "voice_08_m.wav", "temp": 0.7, "speed": 1.3}), "instruments": instruments, "beats": B}
+    if "chain" in ctx: ch = {k: ctx["chain"][k] for k in ("symbol", "name", "expiry", "spot", "sample", "rows", "pcr", "call_wall", "put_wall", "max_pain", "top_call_add", "top_put_add")}; ep["chain"] = ch; ep["sample"] = bool(ctx["chain"].get("sample"))
+    if "screener_page" in ctx: ep["screener"] = ctx["screener_page"]
+    if "record_page" in ctx: ep["record"] = ctx["record_page"]
+    if "picks" in ctx and cfg.get("record_picks"): tracker.add_picks(ctx["picks"])
+    out = HERE.parent / "episodes" / "_built"; out.mkdir(exist_ok=True); p = out / (Path(cfg_path).stem + ".json"); json.dump(ep, open(p, "w"), ensure_ascii=False, indent=1); return p, ep
+if __name__ == "__main__":
+    p, ep = expand(sys.argv[1]); print("built", p, len(ep["beats"]), "beats")
