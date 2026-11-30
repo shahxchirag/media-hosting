@@ -38,3 +38,8 @@ Guardrail baked into track_record: boast lines are chosen from real stats and ar
 2. `python chain_adapters.py nse_csv <file.csv> NIFTY <spot> <expiry> <asof>` -> writes `data/chain/NIFTY.json`. Repeat for BANKNIFTY.
 3. The next `make_video.py` run uses it and the SAMPLE watermark disappears.
 StockMojo's chart is a login/broker-fed live app with no data export, and their terms limit automated use to personal, non-commercial; it is not used as an automated source.
+
+## Stock segment fallbacks + Market Secret (segments.py)
+`{"type":"stock_segment"}` picks the variant by rule: crash_day (Nifty <= -2% or breadth < 0.3), rally_day (>= +2% or breadth > 3), research_picks (2+ screen matches), hybrid (1 match + a concept scene), concept_day (none: gap fills / ATR / India VIX / role reversal, rotating by date). `force_variant` overrides for testing.
+`{"type":"market_secret","record":true}` ends the episode with a how-it-works lesson: news trigger first (expiry day, VIX spike computed automatically; others via config `flags`), else the least-covered category of the last 60 days; no category repeats within 10 days; repeated titles are rejected; if nothing fresh exists the segment is skipped.
+Without an LLM it draws from `lessons_bank.py` (9 starter lessons). To use a model, set ctx["llm"] to a function(prompt)->JSON text; `segments.PROMPT` is the prompt. `record:true` writes `data/topic_log.json` (local for now).

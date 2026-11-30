@@ -4,8 +4,8 @@ import json, random, sys, datetime as dt
 from pathlib import Path
 from datalib import load_symbol
 from analysis import intraday_facts, daily_facts
-from analyze import swings
-import chainlib, screenlib, tracker, globalcues
+from analyze import swings, zones
+import chainlib, screenlib, tracker, globalcues, segments
 HERE = Path(__file__).parent
 n0 = lambda x: f"{x:,.0f}"; sp = lambda x: str(int(round(x)))
 NAMES = {"NIFTY": "Nifty", "BANKNIFTY": "Bank Nifty"}
@@ -213,7 +213,93 @@ def mod_sectors(b, cfg, ctx):
 def mod_closing(b, cfg, ctx):
     b.beat("यह सिर्फ educational purpose के लिए है, investment advice नहीं. subscribe कीजिए, और homework करके आइए", "Yeh sirf educational purpose ke liye hai, investment advice nahi. Subscribe kijiye, aur homework karke aaiye.", "x", actions=[{"do": "overlay", "kind": "subscribe", "at": 0.3}])
 
-MODULES = {"closing": mod_closing, "sectors": mod_sectors, "intro": mod_intro, "nifty_wrap": mod_nifty, "nifty_options": mod_options, "macro": mod_macro, "screener": mod_screener, "track_record": mod_record, "outro": mod_outro}
+
+# ------------------------------------------------------------------ market secret + stock-segment fallbacks
+VIS_KIND = {"timeline": "chain", "flow_diagram": "chain", "bar_comparison": "bars", "worked_example": "example"}
+def _emit_lesson(b, sec, title_prefix="Market Secret of the Day", intro=None):
+    """lesson dict (from bank or LLM) -> beats + overlay visual that builds step by step"""
+    kind = VIS_KIND.get(sec.get("visual"), "chain"); steps = []
+    head = b.beat(intro[0] if intro else f"आज का topic, {sec['title_say']}", intro[1] if intro else f"Aaj ka topic, {sec['title']}.", "k", actions=[{"do": "overlay", "kind": kind, "title": f"{title_prefix}: {sec['title']}", "steps": steps, "note": "Educational, how it works. Not advice.", "at": 1.0, "until": "__after_secret__"}])
+    lst = sec["steps"]
+    for i, st in enumerate(lst):
+        say, cap = st["say"], st["cap"]
+        if i == len(lst) - 1: say += ". यह सिर्फ educational जानकारी है, investment advice नहीं"; cap += " Yeh sirf educational jaankari hai, investment advice nahi."
+        bt = b.beat(say, cap, "k")
+        if st.get("title"): steps.append({"beat": bt["id"], "at": 0.8, "title": st["title"], "sub": st.get("sub", ""), "value": st.get("value")})
+def mod_market_secret(b, cfg, ctx):
+    today = dt.date.fromisoformat(cfg.get("date", ctx["meta_date"])); nifty = ctx["data"]["NIFTY"]["daily"][-1][4]; v = ctx.get("vix"); context = {"nifty": f"{nifty:,.0f}"}
+    if v: context.update({"vix": round(v["close"], 1), "daily": f"{v['close'] / 15.87:.1f}", "pts": f"{nifty * v['close'] / 15.87 / 100:,.0f}"})
+    flags = segments.compute_flags(today, ctx, cfg.get("flags", [])); sec = segments.make_secret(ctx.get("llm"), today, flags, context, segments.load_log() + ctx.get("shadow_log", []), record=cfg.get("record", False))
+    ctx["secret"] = {"title": sec["title"], "mode": sec["mode"], "category": sec["category"]} if sec else None
+    if not sec: return                                    # skip the segment rather than repeat a topic
+    b.persona("to_secret", "k"); _emit_lesson(b, sec)
+def _day_stats(ctx):
+    out = []
+    for s, rows in ctx["universe"].items():
+        i = next((k for k, r in enumerate(rows) if r[0] == ctx["date"]), None)
+        if i is None or i < 60: continue
+        m = screenlib.metrics(rows, i); C = [r[4] for r in rows[:i + 1]]; sma20 = sum(C[-20:]) / 20; low20 = min(r[3] for r in rows[i - 20:i])
+        zs = zones(swings(rows[max(0, i - 160):i + 1], 5), "L"); sup = next((z for z in zs if z["touches"] >= 3 and z["zone"][0] * .995 <= m["close"] <= z["zone"][1] * 1.02), None)
+        row = {"sym": s, **m, "vs20": (m["close"] / sma20 - 1) * 100, "low20": low20, "support": sup}; out.append({k: (round(v, 2) if isinstance(v, float) else v) for k, v in row.items()})
+    return out
+def _scene(b, ctx, st, role, first):
+    sym = st["sym"]; ctx.setdefault("extra_instruments", {})[sym] = {"ticker": sym + ".NS", "name": sym, "exchange": "NSE"}; nchg = ctx["nifty_chg"]
+    if role == "faller": say = f"{sym}. आज {abs(st['chg'])} percent नीचे, volume average से {st['vol_x']} गुना. सवाल यह कि dip है या breakdown. 20 दिन के low {sp(st['low20'])} के नीचे बंद हुआ तो breakdown, ऊपर टिका तो सिर्फ dip"; cap = f"{sym}. Aaj {abs(st['chg'])} percent neeche, volume average se {st['vol_x']} guna. Sawaal yeh ki dip hai ya breakdown. 20 din ke low {n0(st['low20'])} ke neeche band hua toh breakdown, upar tika toh sirf dip."
+    elif role == "held": say = f"{sym}. Nifty {abs(nchg)} percent नीचे था, पर {sym} {'ऊपर' if st['chg'] > 0 else 'कम नीचे'} {abs(st['chg'])} percent. यह relative strength है. देखना यह है कि अगले दिनों में भी टिकता है या नहीं"; cap = f"{sym}. Nifty {abs(nchg)} percent neeche tha, par {sym} {'upar' if st['chg'] > 0 else 'kam neeche'} {abs(st['chg'])} percent. Yeh relative strength hai. Dekhna yeh hai ki agle dinon mein bhi tikta hai ya nahi."
+    elif role == "support": z = st["support"]["zone"]; say = f"{sym} {sp(z[0])} से {sp(z[1])} के support zone पर है, जो {st['support']['touches']} बार टिका है. यहाँ volume और close तय करेंगे कि यह टिकेगा या टूटेगा"; cap = f"{sym} {n0(z[0])} se {n0(z[1])} ke support zone par hai, jo {st['support']['touches']} baar tika hai. Yahaan volume aur close tay karenge ki yeh tikega ya tootega."
+    elif role == "breakout": say = f"{sym}. आज {abs(st['chg'])} percent ऊपर, volume {st['vol_x']} गुना, और 20 दिन के high {sp(st['h20'])} के ऊपर बंद. volume के साथ breakout ज़्यादा भरोसेमंद माना जाता है"; cap = f"{sym}. Aaj {abs(st['chg'])} percent upar, volume {st['vol_x']} guna, aur 20 din ke high {n0(st['h20'])} ke upar band. Volume ke saath breakout zyada bharosemand maana jaata hai."
+    else: say = f"{sym}. 20 DMA से {round(st['vs20'])} percent ऊपर, RSI {sp(st['rsi'])}. ऐसे stretched stocks trend में रह सकते हैं, पर यहाँ पीछा करना जोखिम भरा होता है, क्योंकि ज़रा सी गिरावट भी तेज़ लगती है"; cap = f"{sym}. 20 DMA se {round(st['vs20'])} percent upar, RSI {sp(st['rsi'])}. Aise stretched stocks trend mein reh sakte hain, par yahaan peecha karna jokhim bhara hota hai, kyunki zara si giraawat bhi tez lagti hai."
+    acts = []
+    if role == "faller": acts += [hl(st["low20"], f"20-day low {n0(st['low20'])}", "red", 4.8)]
+    if role == "breakout": acts += [hl(st["h20"], f"20-day high {n0(st['h20'])}", "white", 4.8)]
+    if role == "support": acts += [{"do": "zone", "from": "start", "top": round(st["support"]["zone"][1], 1), "bottom": round(st["support"]["zone"][0], 1), "color": "green", "fill": .2, "label": "Support zone", "dur": 1.0, "at": 4.8}]
+    acts += [{"do": "indicator", "periods": [50 if role in ("faller", "support") else 20], "colors": ["#ff9800" if role in ("faller", "support") else "#2962ff"], "at": 6.6, "id": f"ss_{sym}"}, {"do": "hover", "pos": ["last", "C"], "dur": 2.2, "at": 8.4}]
+    b.beat(say, cap, "g", page="chart", symbol=sym, tf="1D", actions=acts)
+    for a in b.B[-1]["actions"]: a["until"] = a.get("until") or f"__after_scene_{sym}__"
+    ctx.setdefault("scene_after", []).append((sym, b.B[-1]["id"]))
+def _concept_scene(b, ctx, name):
+    d = ctx["data"]["NIFTY"]; f = ctx.get("nifty_facts"); rows = d["daily"]
+    if name == "gap fills" and f:
+        gd = "gap down" if f["gap"] < 0 else "gap up"; filled = next((r[0][11:16] for r in f["bars"] if (r[2] >= f["prev_close"] if f["gap"] < 0 else r[3] <= f["prev_close"])), None)
+        b.beat(f"आज का concept, gap fill. gap यानी पिछले close और आज के open के बीच का फ़र्क. आज Nifty {abs(round(f['gap']))} points का {gd} खुला", f"Aaj ka concept, gap fill. Gap yaani pichhle close aur aaj ke open ke beech ka fark. Aaj Nifty {abs(round(f['gap']))} points ka {gd} khula.", "c", page="chart", symbol="NIFTY", tf="5m", actions=[{**hl(f["prev_close"], f"Prev close {n0(f['prev_close'])}", "gray", 2.0), "until": "__after_concept__"}])
+        b.beat((f"और {filled} पर भाव ने gap भर दिया" if filled else "और आज भाव ने gap नहीं भरा") + ". अक्सर भाव gap को वापस भरने की कोशिश करता है, पर हमेशा नहीं. बड़े volume के साथ बड़ा gap नया trend भी बना सकता है", (f"Aur {filled} par bhaav ne gap bhar diya" if filled else "Aur aaj bhaav ne gap nahi bhara") + ". Aksar bhaav gap ko wapas bharne ki koshish karta hai, par hamesha nahi. Bade volume ke saath bada gap naya trend bhi bana sakta hai.", "c", actions=[{"do": "lesson", "title": "Gap fill", "text": "Gap aksar bharte hain, hamesha nahi. Volume ke saath bada gap naya trend bhi bana sakta hai.", "at": 0.4}]); return
+    if name == "volatility and ATR":
+        R = rows[-15:]; trs = [max(R[i][2] - R[i][3], abs(R[i][2] - R[i - 1][4]), abs(R[i][3] - R[i - 1][4])) for i in range(1, 15)]; atr = sum(trs) / 14; rng = rows[-1][2] - rows[-1][3]
+        b.beat(f"आज का concept, ATR यानी Average True Range, पिछले 14 दिनों की औसत daily range. Nifty का ATR अभी {sp(atr)} points है, और आज की range {sp(rng)} points रही, यानी ATR का {round(rng / atr, 1)} गुना", f"Aaj ka concept, ATR yaani Average True Range, pichhle 14 dinon ki ausat daily range. Nifty ka ATR abhi {n0(atr)} points hai, aur aaj ki range {n0(rng)} points rahi, yaani ATR ka {round(rng / atr, 1)} guna.", "c", page="chart", symbol="NIFTY", tf="1D", actions=[{"do": "hover", "pos": ["last", "C"], "dur": 2.5, "at": 3.0}, {"do": "lesson", "title": "ATR", "text": "ATR bataata hai ki aam taur par ek din mein kitna hilta hai. Stop-loss aur position size andaze se nahi, ATR jaise number se tay hone chahiye.", "at": 0.4}])
+        b.beat("जब range ATR से कहीं बड़ी हो, तो उस दिन कुछ असामान्य हुआ है. और जब range ATR से बहुत छोटी हो, तो अक्सर बाद में बड़ी चाल की तैयारी होती है. यह संकेत है, भविष्यवाणी नहीं", "Jab range ATR se kahin badi ho, toh us din kuch asaamanya hua hai. Aur jab range ATR se bahut chhoti ho, toh aksar baad mein badi chaal ki taiyaari hoti hai. Yeh sanket hai, bhavishyavaani nahi.", "c"); return
+    if name == "how India VIX works" and ctx.get("vix"):
+        v = ctx["vix"]["close"]; nifty = rows[-1][4]; ctx.setdefault("shadow_log", []).append({"date": ctx["date"], "category": "derivatives", "title": next(l for l in segments.LESSONS if l["id"] == "vix_mechanics")["title"], "id": "vix_mechanics", "mode": "fallback", "hint": ""}); sec = segments._fmt(next(l for l in segments.LESSONS if l["id"] == "vix_mechanics"), {"vix": round(v, 1), "daily": f"{v / 15.87:.1f}", "pts": f"{nifty * v / 15.87 / 100:,.0f}", "nifty": f"{nifty:,.0f}"}); _emit_lesson(b, sec, "Concept of the day", (f"आज का concept, {sec['title_say']}", f"Aaj ka concept, {sec['title']}.")); return
+    zs = daily_facts(rows)["resistance_zones"]; c = rows[-1][4]; below = [z for z in zs if z["zone"][1] < c]
+    if below:
+        z = max(below, key=lambda z: z["touches"]); first = z["dates"][0]
+        b.beat(f"आज का concept, support बनता resistance, या उल्टा. Nifty में {sp(z['zone'][0])} से {sp(z['zone'][1])} का zone {z['touches']} बार ऊपर से रोक चुका था, और अब भाव उसके ऊपर है", f"Aaj ka concept, support banta resistance, ya ulta. Nifty mein {n0(z['zone'][0])} se {n0(z['zone'][1])} ka zone {z['touches']} baar upar se rok chuka tha, aur ab bhaav uske upar hai.", "c", page="chart", symbol="NIFTY", tf="1D", actions=[{"do": "zone", "from": first, "top": round(z["zone"][1], 1), "bottom": round(z["zone"][0], 1), "color": "green", "fill": .2, "label": "Old resistance", "dur": 1.2, "at": 3.0, "until": "__after_concept__"}])
+        b.beat("जो resistance टूटकर पीछे रह जाए, वह अक्सर support बन जाता है, क्योंकि पुराने sellers और नए खरीदार वहीं अपना भाव याद रखते हैं. हर बार नहीं, इसलिए volume और close देखिए", "Jo resistance tootkar peeche reh jaaye, woh aksar support ban jaata hai, kyunki purane sellers aur naye kharidaar wahin apna bhaav yaad rakhte hain. Har baar nahi, isliye volume aur close dekhiye.", "c", actions=[{"do": "lesson", "title": "Role reversal", "text": "Purana resistance aksar naya support banta hai. Confirmation: wahan volume aur close dekhiye.", "at": 0.4}])
+def mod_stock_segment(b, cfg, ctx):
+    ctx["extra_instruments"] = ctx.get("extra_instruments", {}); st = _day_stats(ctx); adv = sum(s["chg"] > 0 for s in st); dec = sum(s["chg"] < 0 for s in st); breadth = adv / max(1, dec); nchg = ctx["nifty_chg"]
+    strict = screenlib.screen(ctx["universe"], cfg.get("params")); variant = cfg.get("force_variant") or segments.pick_stock_segment(nchg, breadth, len(strict)); ctx["stock_variant"] = {"variant": variant, "nifty_pct": nchg, "breadth": round(breadth, 2), "candidates": len(strict)}
+    if variant == "research_picks": mod_screener(b, {"count": cfg.get("count", 3), "params": cfg.get("params")}, ctx); return
+    used = set(); first = [True]
+    def scenes(lst, role):
+        for s in lst:
+            if s["sym"] in used: continue
+            used.add(s["sym"]); _scene(b, ctx, s, role, first[0])
+            if first[0]: b.persona("pick_caveat", "g"); first[0] = False
+    if variant == "crash_day":
+        b.beat(f"आज बाज़ार में हलचल है. Nifty {abs(nchg)} percent {'नीचे' if nchg < 0 else 'ऊपर'}, और {adv} stocks ऊपर, {dec} नीचे. ऐसे दिन देखना यह है कि क्या टूटा, और क्या टिका", f"Aaj bazaar mein halchal hai. Nifty {abs(nchg)} percent {'neeche' if nchg < 0 else 'upar'}, aur {adv} stocks upar, {dec} neeche. Aise din dekhna yeh hai ki kya toota, aur kya tika.", "g")
+        scenes(sorted(st, key=lambda s: s["chg"])[:2], "faller"); scenes([s for s in sorted(st, key=lambda s: -s["chg"]) if s["chg"] > nchg][:2], "held"); scenes([s for s in st if s["support"]][:1], "support")
+    elif variant == "rally_day":
+        b.beat(f"आज बाज़ार में तेज़ी है. Nifty {abs(nchg)} percent ऊपर, और {adv} stocks ऊपर, {dec} नीचे. ऐसे दिन असली breakout और थके हुए leaders में फ़र्क करना ज़रूरी है", f"Aaj bazaar mein tezi hai. Nifty {abs(nchg)} percent upar, aur {adv} stocks upar, {dec} neeche. Aise din asli breakout aur thake hue leaders mein fark karna zaroori hai.", "g")
+        top = [next((x for x in st if x["sym"] == r["sym"]), None) for r in sorted(strict, key=lambda s: -s["vol_x"])[:2]]; scenes([x for x in top if x], "breakout")
+        scenes(sorted([s for s in st if s["rsi"] > 70], key=lambda s: -s["vs20"])[:1] or sorted(st, key=lambda s: -s["vs20"])[:1], "stretched")
+    elif variant == "hybrid":
+        mod_screener(b, {"count": 1, "params": cfg.get("params")}, ctx); b.persona("to_concept", "c"); _concept_scene(b, ctx, cfg.get("concept") or segments.VARIANTS["concept_day"]["concepts"][dt.date.fromisoformat(ctx["date"]).toordinal() % 4])
+    else:
+        b.persona("to_concept", "c"); _concept_scene(b, ctx, cfg.get("concept") or segments.VARIANTS["concept_day"]["concepts"][dt.date.fromisoformat(ctx["date"]).toordinal() % 4])
+    if variant in ("crash_day", "rally_day"):
+        rows = [{"sym": s["sym"], "pick": False, "vals": [f"{s['close']:,.1f}", f"{s['chg']:+.2f}%", f"{s['vol_x']:.1f}x", f"{s['rsi']:.0f}", f"{s['h20']:,.1f}", f"{s['gap52']:+.1f}%"]} for s in st if s["sym"] in used]
+        ctx["screener_page"] = {"title": segments.VARIANTS[variant]["title"], "short": variant, "rules": [f"Nifty {nchg:+.2f}%", f"Breadth {adv} up / {dec} down"], "universe": f"{len(st)} large/mid caps", "cols": ["Symbol", "Close", "Chg %", "Volume x avg", "RSI", "20D high", "vs 52W high"], "rows": rows, "note": "A scan of today's behaviour, not advice."}
+
+MODULES = {"market_secret": mod_market_secret, "stock_segment": mod_stock_segment, "closing": mod_closing, "sectors": mod_sectors, "intro": mod_intro, "nifty_wrap": mod_nifty, "nifty_options": mod_options, "macro": mod_macro, "screener": mod_screener, "track_record": mod_record, "outro": mod_outro}
 
 def expand(cfg_path):
     cfg = json.load(open(cfg_path)); persona = json.load(open(HERE / "persona" / (cfg.get("persona", "senior") + ".json"))); date = cfg["meta"]["date"]; seed = int(date.replace("-", ""))
@@ -226,7 +312,13 @@ def expand(cfg_path):
     if "NIFTY" in ctx["facts"]: ctx["nifty_facts"] = ctx["facts"]["NIFTY"]
     if "NIFTY" in ctx["data"]: nd = ctx["data"]["NIFTY"]["daily"]; ctx["date"] = nd[-1][0]; ctx["nifty_chg"] = round((nd[-1][4] / nd[-2][4] - 1) * 100, 2)
     mods = cfg["modules"]
-    if any(m["type"] in ("screener", "track_record") for m in mods): ctx["universe"] = screenlib.load_universe()
+    if any(m["type"] in ("screener", "track_record", "stock_segment") for m in mods): ctx["universe"] = screenlib.load_universe()
+    ctx["meta_date"] = date; ctx["llm"] = None
+    if any(m["type"] in ("market_secret", "stock_segment") for m in mods):
+        try:
+            vr = globalcues._daily("^INDIAVIX"); vi = next((k for k, r in enumerate(vr) if r[0] == ctx["date"]), None)
+            if vi: ctx["vix"] = {"close": vr[vi][4], "chg": round((vr[vi][4] / vr[vi - 1][4] - 1) * 100, 2)}
+        except Exception: pass
     ctx["chains"] = {}; ctx["first_chain"] = None
     for m in mods:
         if m["type"] == "nifty_options":
@@ -244,6 +336,10 @@ def expand(cfg_path):
     # resolve placeholders ('__after_xxx__') to the id of the beat that follows the module
     B = b.B; nxt = lambda end: B[end]["id"] if end < len(B) else "zz_end"
     rep = {"__after_nifty__": nxt(marks["nifty_wrap"][1]) if "nifty_wrap" in marks else None, "__after_options__": nxt(marks["nifty_options"][1]) if "nifty_options" in marks else None, "__after_macro__": nxt(marks["macro"][1]) if "macro" in marks else None}
+    if "market_secret" in marks: rep["__after_secret__"] = nxt(marks["market_secret"][1])
+    if "stock_segment" in marks:
+        rep["__after_concept__"] = nxt(marks["stock_segment"][1])
+        for sym_, bid in ctx.get("scene_after", []): rep[f"__after_scene_{sym_}__"] = nxt(next(i for i, x in enumerate(B) if x["id"] == bid) + 1)
     for k, pid in enumerate(ctx.get("pick_after", [])): rep[f"__after_pick{k}__"] = nxt(next(i for i, x in enumerate(B) if x["id"] == pid) + 1)
     last = B[-1]["id"]; rep["__after_recap__"] = next(x["id"] for i, x in enumerate(B) if x["id"] > "" and any(a.get("kind") == "recap" for a in x.get("actions", [])) and False) if False else None
     recap_i = next(i for i, x in enumerate(B) if any(a.get("kind") == "recap" for a in x.get("actions", []))) if "outro" in marks else None
@@ -254,7 +350,8 @@ def expand(cfg_path):
     ep = {"meta": {**cfg["meta"], "symbol": "NIFTY", "name": "Nifty 50", "exchange": "NSE", "ticker": "^NSEI"}, "voice": cfg.get("voice", {"sample": "voice_08_m.wav", "temp": 0.7, "speed": 1.3}), "instruments": instruments, "beats": B}
     if ctx["chains"]:
         keys = ("symbol", "name", "expiry", "spot", "sample", "rows", "pcr", "call_wall", "put_wall", "max_pain", "top_call_add", "top_put_add"); ep["chains"] = {k: {kk: c_[kk] for kk in keys} for k, c_ in ctx["chains"].items()}; ep["sample"] = any(c_.get("sample") for c_ in ctx["chains"].values())
-    if "heatmap" in ctx: ep["heatmap"] = ctx["heatmap"]; instruments.update(ctx.get("extra_instruments", {}))
+    if "heatmap" in ctx: ep["heatmap"] = ctx["heatmap"]
+    instruments.update(ctx.get("extra_instruments", {}))
     if "screener_page" in ctx: ep["screener"] = ctx["screener_page"]
     if "record_page" in ctx: ep["record"] = ctx["record_page"]
     if "picks" in ctx and cfg.get("record_picks"): tracker.add_picks(ctx["picks"])

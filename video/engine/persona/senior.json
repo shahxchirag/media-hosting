@@ -116,5 +116,17 @@
    "say": "अब sectors. जब Nifty गिरता है, तो ज़्यादातर लोग सब कुछ बेचकर भाग जाते हैं. समझदार देखता है कि कौन टिका, और क्यों",
    "cap": "Ab sectors. Jab Nifty girta hai, toh zyadatar log sab kuch bechkar bhaag jaate hain. Samajhdaar dekhta hai ki kaun tika, aur kyun."
   }
+ ],
+ "to_secret": [
+  {
+   "say": "और अब वह हिस्सा, जो ज़्यादातर traders को कोई नहीं बताता",
+   "cap": "Aur ab woh hissa, jo zyadatar traders ko koi nahi batata."
+  }
+ ],
+ "to_concept": [
+  {
+   "say": "आज stocks पर नहीं, एक idea पर बात करते हैं. क्योंकि idea समझ आ गया, तो stocks खुद पढ़ने लगोगे",
+   "cap": "Aaj stocks par nahi, ek idea par baat karte hain. Kyunki idea samajh aa gaya, toh stocks khud padhne lagoge."
+  }
  ]
 }

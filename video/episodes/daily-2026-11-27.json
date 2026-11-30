@@ -85,12 +85,15 @@
    ]
   },
   {
-   "type": "screener",
+   "type": "stock_segment",
    "count": 3
   },
   {
    "type": "track_record",
    "lookback": 110
+  },
+  {
+   "type": "market_secret"
   },
   {
    "type": "outro"

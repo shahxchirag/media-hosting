@@ -49,7 +49,7 @@ def number(tok):
     if "." in s: a, b = s.split("."); return say_int(int(a)) + " पॉइंट " + " ".join(ONES[int(d)] if d != "0" else "ज़ीरो" for d in b)
     return say_int(int(s))
 def prep(text):
-    for k_, v_ in (("USD/INR", "dollar rupee"), ("S&P 500", "S and P five hundred"), ("10Y", "10 year"), ("P/E", "PE")): text = text.replace(k_, v_)
+    for k_, v_ in (("USD/INR", "dollar rupee"), ("S&P 500", "S and P five hundred"), ("10Y", "10 year"), ("P/E", "PE"), ("M&M", "Mahindra")): text = text.replace(k_, v_)
     text = re.sub(r"\b(\d{1,2}):(\d{2})\b", lambda m: " " + num2(int(m.group(1))) + ("" if m.group(2) == "00" else " " + (num2(int(m.group(2))) if m.group(2)[0] != "0" else "ओ " + ONES[int(m.group(2)[1])])) + " ", text)
     text = re.sub(r"(\d)x\b", r"\1 times", text)
     text = text.replace("%", " percent").replace("&", " and ").replace("₹", " rupees ")
@@ -57,7 +57,8 @@ def prep(text):
     for tok in re.split(r"\s+", text.strip()):
         t = tok.strip(".,;:!?()\"'")
         if not t: continue
-        if re.search(r"[ऀ-ॿ]", t): out.append(t)                          # already Devanagari
+        if t.lower() in _GLOSS: out.append(_GLOSS[t.lower()])                      # whole-token glossary hit (tickers like BAJAJ-AUTO)
+        elif re.search(r"[ऀ-ॿ]", t): out.append(t)                          # already Devanagari
         elif NUM.fullmatch(t): out.append(number(t))
         elif re.fullmatch(r"[A-Za-z][A-Za-z\-]*[A-Za-z]?\d?[A-Za-z]?", t) or t.isalpha():
             out.append(" ".join(word(p) for p in t.split("-") if p))

@@ -1,0 +1,34 @@
+{
+ "type": "daily",
+ "meta": {
+  "date": "2026-11-27",
+  "channel": "Investonks",
+  "host": "senior"
+ },
+ "persona": "senior",
+ "voice": {
+  "sample": "voice_08_m.wav",
+  "temp": 0.7,
+  "speed": 1.3
+ },
+ "instruments": {
+  "NIFTY": {
+   "ticker": "^NSEI",
+   "name": "Nifty 50",
+   "exchange": "NSE",
+   "intraday": true
+  }
+ },
+ "modules": [
+  {
+   "type": "stock_segment",
+   "force_variant": "crash_day"
+  },
+  {
+   "type": "market_secret"
+  },
+  {
+   "type": "closing"
+  }
+ ]
+}
