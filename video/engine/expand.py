@@ -180,15 +180,14 @@ def _phase(s, nchg):
     if s["vs20"] > 0: return ("uptrend के अंदर pullback", "uptrend ke andar pullback")
     return ("कमज़ोर trend में और कमज़ोरी", "kamzor trend mein aur kamzori")
 def _link(s):
+    """Global cue + mechanism, stated plainly. (Link-strength caveats live in one closing line and on the heatmap footnote, not in every beat.)"""
     ls = [l for l in s["links"] if l["move"] is not None]
     if not ls: return ("", "")
-    L = max(ls, key=lambda l: abs(l["corr"] or 0)); mv = L["move"]; c = L["corr"]; when_h, when_c = ("पिछले US session में", "pichhle US session mein") if L["cue"] in ("S&P 500", "Nasdaq", "US 10Y yield") else ("उसी दिन", "usi din")
-    d_h, d_c = _hin_dir(mv); strong = c is not None and abs(c) >= .3
-    if strong: tail_h = f"link {'मज़बूत' if abs(c) >= .5 else 'ठीक ठाक'}, {'पर उलटी दिशा में' if c < 0 else 'एक ही दिशा में'}"; tail_c = f"Link {'mazboot' if abs(c) >= .5 else 'theek thaak'}, {'par ulti disha mein' if c < 0 else 'ek hi disha mein'} (60-day corr {c:+.2f})"
-    else: tail_h = "पर link कमज़ोर, इसे अकेली वजह मत मानिए"; tail_c = f"Par link kamzor (60-day corr {c if c is not None else 0:+.2f}), ise akeli wajah mat maniye"
-    extra_h = extra_c = ""
-    if s["name"] == "Energy" and L["cue"] == "Brent" and c is not None and c < -.3: extra_h = ", क्योंकि इस index में power कंपनियाँ भी हैं"; extra_c = ", kyunki is index mein power companies bhi hain"
-    return (f"{L['cue']} {when_h} {abs(mv)} percent {d_h}. {L['say']}. {tail_h}{extra_h}", f"{L['cue']} {when_c} {abs(mv)} percent {d_c}. {L['cap']}. {tail_c}{extra_c}")
+    L = max(ls, key=lambda l: abs(l["corr"] or 0)); mv = L["move"]; c = L["corr"]
+    when_h, when_c = ("पिछले US session में", "pichhle US session mein") if L["cue"] in ("S&P 500", "Nasdaq", "US 10Y yield") else ("उसी दिन", "usi din")
+    d_h, d_c = _hin_dir(mv); extra_h = extra_c = ""
+    if s["name"] == "Energy" and L["cue"] == "Brent" and c is not None and c < -.3: extra_h = ", हालाँकि इस index में power कंपनियाँ भी हैं"; extra_c = ", haalaanki is index mein power companies bhi hain"
+    return (f"{L['cue']} {when_h} {abs(mv)} percent {d_h}. {L['say']}{extra_h}", f"{L['cue']} {when_c} {abs(mv)} percent {d_c}. {L['cap']}{extra_c}")
 def mod_sectors(b, cfg, ctx):
     D = ctx["date"]; data = ctx["sector_data"]; sf = globalcues.sector_facts(D, data); cues = globalcues.cue_table(D, data); n = cfg.get("n", 3); nchg = ctx["nifty_chg"]
     top, bot = sf[:n], sf[-n:][::-1]; npos = sum(s["chg"] > 0 for s in sf); dd = dt.date.fromisoformat(D); dtxt = f"{dd.day} {dd.strftime('%B')}"
