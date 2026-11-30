@@ -2,11 +2,11 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from datalib import DATA, _safe, fetch_rows
+from datalib import DATA, _safe, fetch_rows, fresh
 UNIVERSE = json.load(open(Path(__file__).with_name("universe.json")))["symbols"]
 def load_daily(sym):
     t = sym + ".NS"; f = DATA / f"{_safe(t)}_d.json"
-    if f.exists(): return json.load(open(f))
+    if fresh(f): return json.load(open(f))
     try: rows, _ = fetch_rows(t, "2y", "1d"); json.dump(rows, open(f, "w")); return rows
     except Exception: return None
 def load_universe(symbols=None):

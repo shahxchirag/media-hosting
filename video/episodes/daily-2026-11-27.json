@@ -17,6 +17,12 @@
    "name": "Nifty 50",
    "exchange": "NSE",
    "intraday": true
+  },
+  "BANKNIFTY": {
+   "ticker": "^NSEBANK",
+   "name": "Nifty Bank",
+   "exchange": "NSE",
+   "intraday": true
   }
  },
  "modules": [
@@ -35,6 +41,15 @@
     "call_peak": 25900,
     "put_peak": 25600
    }
+  },
+  {
+   "type": "nifty_options",
+   "symbol": "BANKNIFTY",
+   "expiry": "2026-12-29"
+  },
+  {
+   "type": "sectors",
+   "n": 2
   },
   {
    "type": "macro",

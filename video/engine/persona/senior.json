@@ -110,5 +110,11 @@
    "say": "ध्यान दीजिए, यह demo है. इस video में option data sample है, असली नहीं",
    "cap": "Dhyaan dijiye, yeh demo hai. Is video mein option data sample hai, asli nahi."
   }
+ ],
+ "to_sectors": [
+  {
+   "say": "अब sectors. जब Nifty गिरता है, तो ज़्यादातर लोग सब कुछ बेचकर भाग जाते हैं. समझदार देखता है कि कौन टिका, और क्यों",
+   "cap": "Ab sectors. Jab Nifty girta hai, toh zyadatar log sab kuch bechkar bhaag jaate hain. Samajhdaar dekhta hai ki kaun tika, aur kyun."
+  }
  ]
 }

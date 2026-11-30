@@ -4,11 +4,11 @@ Normalized schema:  {"symbol":"NIFTY","name":"Nifty 50","expiry":"2026-12-01","s
                      "rows":[{"strike":25600,"call_oi":..,"call_chg":..,"call_ltp":..,"put_oi":..,"put_chg":..,"put_ltp":..}, ...]}  (OI in contracts)"""
 import json, math, random
 from pathlib import Path
-def sample_chain(spot, asof, expiry, call_peak, put_peak, step=50, seed=7, symbol="NIFTY", name="Nifty 50"):
+def sample_chain(spot, asof, expiry, call_peak, put_peak, step=50, seed=7, symbol="NIFTY", name="Nifty 50", width=260):
     rnd = random.Random(seed); rows = []; atm = round(spot / step) * step
     for k in range(-16, 17):
         K = atm + k * step; dist = (K - spot)
-        cw = math.exp(-((K - call_peak) / 260) ** 2) * (1.0 if K >= spot - 100 else .25); pw = math.exp(-((K - put_peak) / 260) ** 2) * (1.0 if K <= spot + 100 else .25)
+        cw = math.exp(-((K - call_peak) / width) ** 2) * (1.0 if K >= spot - 100 else .25); pw = math.exp(-((K - put_peak) / width) ** 2) * (1.0 if K <= spot + 100 else .25)
         c_oi = int((7.5e5 * cw + 1.2e5) * rnd.uniform(.8, 1.15)); p_oi = int((7.0e5 * pw + 1.2e5) * rnd.uniform(.8, 1.15))
         rows.append({"strike": K, "call_oi": c_oi, "call_chg": int(c_oi * rnd.uniform(-.1, .35)), "call_ltp": round(max(.5, spot - K + 80 if K < spot else 80 * math.exp(-dist / 120)), 1),
                      "put_oi": p_oi, "put_chg": int(p_oi * rnd.uniform(-.1, .35)), "put_ltp": round(max(.5, K - spot + 80 if K > spot else 80 * math.exp(dist / 120)), 1)})

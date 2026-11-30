@@ -5,10 +5,13 @@ from pathlib import Path
 from datalib import load_symbol
 from analysis import intraday_facts, daily_facts
 from analyze import swings
-import chainlib, screenlib, tracker
+import chainlib, screenlib, tracker, globalcues
 HERE = Path(__file__).parent
 n0 = lambda x: f"{x:,.0f}"; sp = lambda x: str(int(round(x)))
+NAMES = {"NIFTY": "Nifty", "BANKNIFTY": "Bank Nifty"}
 LESSONS = {
+ "rotation": ("Sector rotation", "Paisa gayab nahi hota, ek sector se doosre mein ghoomta hai. Jab Nifty girta hai, kuch sectors tikte hain."),
+ "correlation": ("Correlation != cause", "Do cheezein saath chalein toh woh wajah nahi hoti. Link kamzor ho toh use akeli wajah mat maniye."),
  "opening_range": ("Opening range", "Pehle 15 minute ka high/low din ka pehla battlefield hai. Din ka high yahin ban jaye, toh subah ke buyers trap ho sakte hain."),
  "close_location": ("Where the day closed", "Close day ki range ke upar ho toh buyers ka control, neeche ho toh sellers ka. Close low ke paas matlab kal bhi dabaav ho sakta hai."),
  "prev_day_low": ("Prev day high/low", "Pichhle din ka low tootna sirf ek line nahi, wahan stop-loss bhi trigger hote hain. Isliye move tez ho jata hai."),
@@ -72,11 +75,13 @@ def mod_nifty(b, cfg, ctx):
     b.persona("emotions")
     return ids
 def mod_options(b, cfg, ctx):
-    f = ctx["nifty_facts"]; c = ctx["chain"]; cor = chainlib.correlate(c, f); b.persona("to_options"); exp_d = dt.date.fromisoformat(c["expiry"]) if c.get("expiry") else None; exp_t = (str(exp_d.day) + " " + exp_d.strftime("%B")) if exp_d else "weekly"
+    sym = cfg.get("symbol", "NIFTY"); nm = NAMES.get(sym, sym); page = "chain" if sym == ctx["first_chain"] else f"chain:{sym}"; first = sym == ctx["first_chain"]; f = ctx["facts"][sym]; c = ctx["chains"][sym]; cor = chainlib.correlate(c, f); (b.persona("to_options") if first else None); exp_d = dt.date.fromisoformat(c["expiry"]) if c.get("expiry") else None; exp_t = (str(exp_d.day) + " " + exp_d.strftime("%B")) if exp_d else "weekly"
     ids = {}
-    b.beat(f"यह Nifty की option chain है, expiry {exp_t}. OI यानी open interest, कितने contracts अभी खुले हैं. ज़्यादातर बड़े players option बेचते हैं, यानी writers. call writer मानता है भाव ऊपर नहीं जाएगा, और put writer मानता है भाव नीचे नहीं जाएगा",
-      f"Yeh Nifty ki option chain hai, expiry {c['expiry']}. OI yaani open interest, kitne contracts abhi khule hain. Zyadatar bade players option bechte hain, yaani writers. Call writer maanta hai bhaav upar nahi jayega, aur put writer maanta hai bhaav neeche nahi jayega.",
-      "o", page="chain", actions=[b.L("oi_basics", 0.6)] + ([{"do": "mark", "target": "tile:spot", "at": 3.0}] if False else []))
+    if first:
+        b.beat(f"यह {nm} की option chain है, expiry {exp_t}. OI यानी open interest, कितने contracts अभी खुले हैं. ज़्यादातर बड़े players option बेचते हैं, यानी writers. call writer मानता है भाव ऊपर नहीं जाएगा, और put writer मानता है भाव नीचे नहीं जाएगा",
+          f"Yeh {nm} ki option chain hai, expiry {exp_t}. OI yaani open interest, kitne contracts abhi khule hain. Zyadatar bade players option bechte hain, yaani writers. Call writer maanta hai bhaav upar nahi jayega, aur put writer maanta hai bhaav neeche nahi jayega.", "o", page=page, actions=[b.L("oi_basics", 0.6)])
+    else:
+        b.beat(f"अब {nm} की option chain, expiry {exp_t}. वही नियम, call OI छत और put OI ज़मीन", f"Ab {nm} ki option chain, expiry {exp_t}. Wahi niyam, call OI chhat aur put OI zameen.", "o", page=page)
     if c.get("sample"): b.persona("sample_warning", "o")
     pcr = c["pcr"]; low = pcr < 1
     b.beat(f"PCR यानी put OI भाग call OI, आज {pcr}. {'1 से नीचे का मतलब, call writing ज़्यादा है, यानी ऊपर की छत ज़्यादा मज़बूत' if low else '1 से ऊपर का मतलब, put writing ज़्यादा है, यानी नीचे की ज़मीन ज़्यादा मज़बूत'}. पर PCR सिर्फ एक संकेत है, भविष्यवाणी नहीं",
@@ -102,13 +107,16 @@ def mod_options(b, cfg, ctx):
     t2c = (f"Aur low {n0(f['low'])} put wall {n0(pw)} ke upar tika, yaani zameen bachi" if lo_ok else f"Par low {n0(f['low'])} put wall {n0(pw)} ke {abs(round(cor['low_vs_put_wall']))} points neeche gaya{(', ' + brk_pw + ' ke aaspaas') if brk_pw else ''}, yaani zameen tooti")
     end = "जब ज़मीन टूटती है, तो put writers को नुकसान होता है और वे hedge करते हैं, जिससे selling और तेज़ हो सकती है" if not lo_ok else "जब ज़मीन टिकती है, तो put writers निश्चिंत रहते हैं, और वहाँ से bounce मिलना आसान होता है"
     endc = "Jab zameen tootti hai, toh put writers ko nuksaan hota hai aur woh hedge karte hain, jisse selling aur tez ho sakti hai" if not lo_ok else "Jab zameen tikti hai, toh put writers nishchint rehte hain, aur wahaan se bounce milna aasan hota hai"
-    b.beat(f"अब इन्हें chart से जोड़िए. {t1}", f"Ab inhe chart se jodiye. {t1c}.", "o", page="chart", symbol="NIFTY", tf="5m", actions=[{**hl(cw, f"Call wall {n0(cw)}", "red", 2.0, id="o_cw"), "labelSide": "right"}, {**hl(c["max_pain"], f"Max pain {n0(c['max_pain'])}", "yellow", 3.8, dashed=True, id="o_mp"), "labelSide": "right"}])
+    b.beat(f"अब इन्हें chart से जोड़िए. {t1}", f"Ab inhe chart se jodiye. {t1c}.", "o", page="chart", symbol=sym, tf="5m", actions=[{**hl(cw, f"Call wall {n0(cw)}", "red", 2.0, id="o_cw"), "labelSide": "right"}, {**hl(c["max_pain"], f"Max pain {n0(c['max_pain'])}", "yellow", 3.8, dashed=True, id="o_mp"), "labelSide": "right"}])
     for a in b.B[-1]["actions"]: a["until"] = "__after_options__"
     b.beat(f"{t2}. {end}", f"{t2c}. {endc}.", "o", actions=[hl(pw, f"Put wall {n0(pw)}", "green", 1.8, id="o_pw", ), {"do": "text", "id": "o_pwt", "pos": [f["bars"][len(f["bars"]) // 2][0], pw], "text": "Floor" if lo_ok else "Floor broke", "dy": 22 if not lo_ok else -22, "side": "center", "color": "green" if lo_ok else "red", "at": 3.6}])
     for a in b.B[-1]["actions"]: a["until"] = "__after_options__"
-    b.beat("options trader के लिए सबक. walls को entry signal मत समझिए, उन्हें नक्शा समझिए. और OI को हमेशा price के साथ पढ़िए, अकेला OI आधी कहानी है",
-      "Options trader ke liye sabak. Walls ko entry signal mat samajhiye, unhe naksha samajhiye. Aur OI ko hamesha price ke saath padhiye, akela OI aadhi kahaani hai.", "o", actions=[b.L("price_oi", 0.5)])
-    b.persona("dyor")
+    if first:
+        b.beat("options trader के लिए सबक. walls को entry signal मत समझिए, उन्हें नक्शा समझिए. और OI को हमेशा price के साथ पढ़िए, अकेला OI आधी कहानी है",
+          "Options trader ke liye sabak. Walls ko entry signal mat samajhiye, unhe naksha samajhiye. Aur OI ko hamesha price ke saath padhiye, akela OI aadhi kahaani hai.", "o", actions=[b.L("price_oi", 0.5)])
+        b.persona("dyor")
+    else:
+        b.beat(f"{nm} में भी सबक वही है. walls नक्शा हैं, signal नहीं", f"{nm} mein bhi sabak wahi hai. Walls naksha hain, signal nahi.", "o")
 def mod_macro(b, cfg, ctx):
     b.persona("to_macro"); items = cfg["items"]; steps = []; first = b.B[-1]
     chain_beat = b.beat(cfg.get("intro_say", "बड़ी तस्वीर देखिए"), cfg.get("intro_cap", "Badi tasveer dekhiye."), "m", actions=[{"do": "overlay", "kind": "chain", "title": cfg.get("title", "What is moving markets"), "steps": steps, "note": cfg.get("note", ""), "at": 1.0, "until": "__after_macro__"}])
@@ -161,23 +169,74 @@ def mod_outro(b, cfg, ctx):
     rb["actions"] = [{"do": "overlay", "kind": "recap", "title": "Aaj ki 3 seekh", "steps": steps, "at": 0.4, "until": "__after_recap__"}]
     b.persona("outro_rant", "x"); b.beat("यह सिर्फ educational purpose के लिए है, investment advice नहीं. फैसला अपनी research से लीजिए", "Yeh sirf educational purpose ke liye hai, investment advice nahi. Faisla apni research se lijiye.", "x", actions=[{"do": "overlay", "kind": "disclaimer", "at": 0.3, "until": "__after_disc__"}])
     b.beat("कल फिर एक नया दिन और एक नया सबक. subscribe कीजिए, और homework करके आइए", "Kal phir ek naya din aur ek naya sabak. Subscribe kijiye, aur homework karke aaiye.", "x", actions=[{"do": "overlay", "kind": "subscribe", "at": 0.3}])
-MODULES = {"intro": mod_intro, "nifty_wrap": mod_nifty, "nifty_options": mod_options, "macro": mod_macro, "screener": mod_screener, "track_record": mod_record, "outro": mod_outro}
+
+def _hin_dir(x): return ("ऊपर", "upar") if x >= 0 else ("नीचे", "neeche")
+def _phase(s, nchg):
+    rel = (s["chg"] < 0 and s["chg"] > nchg)
+    if s["chg"] > 0 and s["vs20"] < 0: return ("गिरावट के बाद bounce, 20 DMA के नीचे", "giraawat ke baad bounce, 20 DMA ke neeche")
+    if s["chg"] > 0: return ("मज़बूत trend, 20 DMA के ऊपर", "mazboot trend, 20 DMA ke upar")
+    if s["chg5"] > 3: return (f"5 दिन में {round(s['chg5'])} percent चढ़ने के बाद profit booking", f"5 din mein {round(s['chg5'])} percent chadhne ke baad profit booking")
+    if rel: return ("Nifty से बेहतर टिका", "Nifty se behtar tika")
+    if s["vs20"] > 0: return ("uptrend के अंदर pullback", "uptrend ke andar pullback")
+    return ("कमज़ोर trend में और कमज़ोरी", "kamzor trend mein aur kamzori")
+def _link(s):
+    ls = [l for l in s["links"] if l["move"] is not None]
+    if not ls: return ("", "")
+    L = max(ls, key=lambda l: abs(l["corr"] or 0)); mv = L["move"]; c = L["corr"]; when_h, when_c = ("पिछले US session में", "pichhle US session mein") if L["cue"] in ("S&P 500", "Nasdaq", "US 10Y yield") else ("उसी दिन", "usi din")
+    d_h, d_c = _hin_dir(mv); strong = c is not None and abs(c) >= .3
+    if strong: tail_h = f"link {'मज़बूत' if abs(c) >= .5 else 'ठीक ठाक'}, {'पर उलटी दिशा में' if c < 0 else 'एक ही दिशा में'}"; tail_c = f"Link {'mazboot' if abs(c) >= .5 else 'theek thaak'}, {'par ulti disha mein' if c < 0 else 'ek hi disha mein'} (60-day corr {c:+.2f})"
+    else: tail_h = "पर link कमज़ोर, इसे अकेली वजह मत मानिए"; tail_c = f"Par link kamzor (60-day corr {c if c is not None else 0:+.2f}), ise akeli wajah mat maniye"
+    extra_h = extra_c = ""
+    if s["name"] == "Energy" and L["cue"] == "Brent" and c is not None and c < -.3: extra_h = ", क्योंकि इस index में power कंपनियाँ भी हैं"; extra_c = ", kyunki is index mein power companies bhi hain"
+    return (f"{L['cue']} {when_h} {abs(mv)} percent {d_h}. {L['say']}. {tail_h}{extra_h}", f"{L['cue']} {when_c} {abs(mv)} percent {d_c}. {L['cap']}. {tail_c}{extra_c}")
+def mod_sectors(b, cfg, ctx):
+    D = ctx["date"]; data = ctx["sector_data"]; sf = globalcues.sector_facts(D, data); cues = globalcues.cue_table(D, data); n = cfg.get("n", 3); nchg = ctx["nifty_chg"]
+    top, bot = sf[:n], sf[-n:][::-1]; npos = sum(s["chg"] > 0 for s in sf); dd = dt.date.fromisoformat(D); dtxt = f"{dd.day} {dd.strftime('%B')}"
+    order = ["Nasdaq", "S&P 500", "US 10Y yield", "Dollar index", "Brent", "Copper", "Gold", "USD/INR"]; cmap = {c["name"]: c for c in cues}
+    ctx["heatmap"] = {"title": f"Sector performance · {dtxt}", "sub": "NSE sector indices, % change vs previous close", "cue_note": "US = previous US session · others = same day",
+        "rows": [{"name": s["name"], "chg": s["chg"], "chg5": s["chg5"], "vs20": s["vs20"]} for s in sf], "cues": [{"name": k, "chg": cmap[k]["chg"], "when": "prev US" if k in ("Nasdaq", "S&P 500", "US 10Y yield") else "same day"} for k in order if k in cmap],
+        "note": "Yahoo Finance data. Correlations are 60-day, descriptive only; correlation is not causation."}
+    b.persona("to_sectors", "t")
+    names = lambda L_: ", ".join(s["name"] for s in L_)
+    marks = [{"do": "mark", "target": f"sec:{s['name']}", "at": 3.2 + i * 1.0} for i, s in enumerate(top + bot)]
+    b.beat(f"{dtxt} को Nifty {abs(nchg)} percent {'नीचे' if nchg < 0 else 'ऊपर'} बंद हुआ. {len(sf)} sectors में से सिर्फ {npos} हरे में. सबसे आगे {names(top)}, और सबसे पीछे {names(bot)}",
+      f"{dtxt} ko Nifty {abs(nchg)} percent {'neeche' if nchg < 0 else 'upar'} band hua. {len(sf)} sectors mein se sirf {npos} hare mein. Sabse aage {names(top)}, aur sabse peeche {names(bot)}.", "t", page="heatmap", actions=marks, hold=.2)
+    for grp, label in ((top, "strong"), (bot, "weak")):
+        for s in grp:
+            key = f"NIFTY {s['name'].upper()}"; ctx.setdefault("extra_instruments", {})[key] = {"ticker": s["ticker"], "name": f"Nifty {s['name']}", "exchange": "NSE"}
+            d_h, d_c = _hin_dir(s["chg"]); ph = _phase(s, nchg); lk = _link(s)
+            b.beat(f"{s['name']}, {abs(s['chg'])} percent {d_h}. {ph[0]}. {lk[0]}", f"{s['name']}, {abs(s['chg'])} percent {d_c}. {ph[1][0].upper() + ph[1][1:]}. {lk[1]}.", "t", page="chart", symbol=key, tf="1D",
+              actions=[{"do": "indicator", "periods": [20], "colors": ["#2962ff"], "at": 4.4, "id": "t" + s["name"].replace(" ", "")}, {"do": "hover", "pos": ["last", "C"], "dur": 2.5, "at": 6.8}])
+    b.beat("यह rotation है. पैसा गायब नहीं होता, ऊपर नीचे घूमता है. और correlation सुराग है, वजह नहीं. अपना homework कीजिए",
+      "Yeh rotation hai. Paisa gayab nahi hota, upar neeche ghoomta hai. Aur correlation suraag hai, wajah nahi. Apna homework kijiye.", "t", actions=[b.L("rotation", 0.4), b.L("correlation", 5.0)])
+
+
+def mod_closing(b, cfg, ctx):
+    b.beat("यह सिर्फ educational purpose के लिए है, investment advice नहीं. subscribe कीजिए, और homework करके आइए", "Yeh sirf educational purpose ke liye hai, investment advice nahi. Subscribe kijiye, aur homework karke aaiye.", "x", actions=[{"do": "overlay", "kind": "subscribe", "at": 0.3}])
+
+MODULES = {"closing": mod_closing, "sectors": mod_sectors, "intro": mod_intro, "nifty_wrap": mod_nifty, "nifty_options": mod_options, "macro": mod_macro, "screener": mod_screener, "track_record": mod_record, "outro": mod_outro}
 
 def expand(cfg_path):
     cfg = json.load(open(cfg_path)); persona = json.load(open(HERE / "persona" / (cfg.get("persona", "senior") + ".json"))); date = cfg["meta"]["date"]; seed = int(date.replace("-", ""))
     b = Builder(persona, seed); ctx = {"seed": seed, "data": {}}; instruments = {}
     for sym, ins in cfg["instruments"].items():
         d = load_symbol(ins["ticker"], intraday=ins.get("intraday", False)); ctx["data"][sym] = d; instruments[sym] = ins
-    if "NIFTY" in ctx["data"] and "intraday" in ctx["data"]["NIFTY"]:
-        d = ctx["data"]["NIFTY"]; ctx["nifty_facts"] = intraday_facts(d["intraday"], d["prev_close"], d["daily"][-2]); d["intraday"] = [r for r in d["intraday"] if r[0][11:16] < "15:30"]
+    ctx["facts"] = {}
+    for sym_, d in ctx["data"].items():
+        if "intraday" in d: ctx["facts"][sym_] = intraday_facts(d["intraday"], d["prev_close"], d["daily"][-2]); d["intraday"] = [r for r in d["intraday"] if r[0][11:16] < "15:30"]
+    if "NIFTY" in ctx["facts"]: ctx["nifty_facts"] = ctx["facts"]["NIFTY"]
+    if "NIFTY" in ctx["data"]: nd = ctx["data"]["NIFTY"]["daily"]; ctx["date"] = nd[-1][0]; ctx["nifty_chg"] = round((nd[-1][4] / nd[-2][4] - 1) * 100, 2)
     mods = cfg["modules"]
     if any(m["type"] in ("screener", "track_record") for m in mods): ctx["universe"] = screenlib.load_universe()
+    ctx["chains"] = {}; ctx["first_chain"] = None
     for m in mods:
         if m["type"] == "nifty_options":
-            f = Path(HERE / m["chain_file"]) if m.get("chain_file") else None
-            if f and f.exists(): ctx["chain"] = chainlib.analyze_chain(json.load(open(f)))
+            sym_ = m.get("symbol", "NIFTY"); ctx["first_chain"] = ctx["first_chain"] or sym_; f = Path(HERE / m.get("chain_file", f"data/chain/{sym_}.json")); d = ctx["data"][sym_]
+            if f.exists(): ctx["chains"][sym_] = chainlib.analyze_chain(json.load(open(f)))
             else:
-                sp_ = m.get("sample", {}); d = ctx["data"]["NIFTY"]; ctx["chain"] = chainlib.analyze_chain(chainlib.sample_chain(d["daily"][-1][4], date, m.get("expiry", ""), sp_.get("call_peak", d["daily"][-1][4] + 250), sp_.get("put_peak", d["daily"][-1][4] - 50)))
+                spot = d["daily"][-1][4]; big = sym_ == "BANKNIFTY"; sp_ = m.get("sample", {})
+                ctx["chains"][sym_] = chainlib.analyze_chain(chainlib.sample_chain(spot, date, m.get("expiry", ""), sp_.get("call_peak", spot + (700 if big else 250)), sp_.get("put_peak", spot - (300 if big else 50)), step=100 if big else 50, width=700 if big else 260, symbol=sym_, name="Bank Nifty" if big else "Nifty 50"))
+        if m["type"] == "sectors": ctx["sector_data"] = globalcues.load_all()
     marks = {}
     for m in mods:
         start = len(b.B); MODULES[m["type"]](b, m, ctx); marks[m["type"]] = (start, len(b.B))
@@ -194,7 +253,9 @@ def expand(cfg_path):
         for a in x.get("actions", []):
             if isinstance(a.get("until"), str) and a["until"] in rep: a["until"] = rep[a["until"]]
     ep = {"meta": {**cfg["meta"], "symbol": "NIFTY", "name": "Nifty 50", "exchange": "NSE", "ticker": "^NSEI"}, "voice": cfg.get("voice", {"sample": "voice_08_m.wav", "temp": 0.7, "speed": 1.3}), "instruments": instruments, "beats": B}
-    if "chain" in ctx: ch = {k: ctx["chain"][k] for k in ("symbol", "name", "expiry", "spot", "sample", "rows", "pcr", "call_wall", "put_wall", "max_pain", "top_call_add", "top_put_add")}; ep["chain"] = ch; ep["sample"] = bool(ctx["chain"].get("sample"))
+    if ctx["chains"]:
+        keys = ("symbol", "name", "expiry", "spot", "sample", "rows", "pcr", "call_wall", "put_wall", "max_pain", "top_call_add", "top_put_add"); ep["chains"] = {k: {kk: c_[kk] for kk in keys} for k, c_ in ctx["chains"].items()}; ep["sample"] = any(c_.get("sample") for c_ in ctx["chains"].values())
+    if "heatmap" in ctx: ep["heatmap"] = ctx["heatmap"]; instruments.update(ctx.get("extra_instruments", {}))
     if "screener_page" in ctx: ep["screener"] = ctx["screener_page"]
     if "record_page" in ctx: ep["record"] = ctx["record_page"]
     if "picks" in ctx and cfg.get("record_picks"): tracker.add_picks(ctx["picks"])

@@ -109,11 +109,13 @@ function buildChainLayout(c) {
   R.show.forEach((r, i) => { const y = R.y0 + i * R.rh; R.cells['row:' + r.strike] = { x: 40, y, w: 1200, h: R.rh }; R.cells['call:' + r.strike] = { x: 190, y, w: 370, h: R.rh }; R.cells['put:' + r.strike] = { x: 720, y, w: 370, h: R.rh }; R.cells['strike:' + r.strike] = { x: 560, y, w: 160, h: R.rh }; });
   ['pcr', 'maxpain', 'callwall', 'putwall', 'spot'].forEach((k, i) => { R.cells['tile:' + k] = { x: 40 + i * 242, y: 66, w: 230, h: 62 }; }); return R;
 }
-const LAYC = buildChainLayout(EP.chain);
+const CHAINS = EP.chains || (EP.chain ? { [EP.chain.symbol]: EP.chain } : {}); const LAYCS = {}; Object.entries(CHAINS).forEach(([k, c]) => { LAYCS[k] = buildChainLayout(c); });
+const PRIMARY_CHAIN = Object.keys(CHAINS)[0]; const chainKey = pid => (pid && pid.startsWith('chain:')) ? pid.slice(6) : PRIMARY_CHAIN; const isChain = pid => pid === 'chain' || (pid || '').startsWith('chain:');
 function buildListLayout(rows, y0, rh, keyFn) { const R = { cells: {}, rect: k => R.cells[k] }; rows.forEach((r, i) => { R.cells[keyFn(r)] = { x: 40, y: y0 + i * rh, w: 1200, h: rh }; }); (R.extra || {}); return R; }
 const LAYS = EP.screener ? buildListLayout(EP.screener.rows, 170, 36, r => 'row:' + r.sym) : null;
 const LAYR = (() => { if (!EP.record) return null; const R = buildListLayout(EP.record.rows, 206, 31, r => 'rec:' + r.sym + (r.date ? ':' + r.date : '')); (EP.record.summary || []).forEach((_, i) => { R.cells['sum:' + i] = { x: 40 + i * 302, y: 70, w: 290, h: 66 }; }); return R; })();
 
+const LAYH = (() => { const h = EP.heatmap; if (!h) return null; const R = { cells: {}, rect: k => R.cells[k] }; h.rows.forEach((r, i) => { R.cells['sec:' + r.name] = { x: 40, y: 74 + i * 30, w: 1200, h: 28 }; }); return R; })();
 /* ============ compile episode -> objects, cursor script, events ============ */
 const WP = [];           // cursor waypoints {t,x,y}
 const EV = { sym: [], symModal: [], clicks: [], tf: [], page: [], tools: [], fly: [], indModal: [], overlays: [], lessons: [], scrolls: [], marks: [], ratioAdd: [], hovers: [], removed: [] };
@@ -157,9 +159,9 @@ function compile() {
       if (a.do === 'symbol') { const bx = [46, L.pageY + L.tbH / 2]; let t = go(bx[0], bx[1], Ts); click(bx[0], bx[1], t); const t0 = t + .1; hold(.2); const typeDur = Math.max(.6, a.to.length * .14);
         EV.symModal.push({ t0, t1: t0 + .4 + typeDur + 1.0, to: a.to, typeT0: t0 + .35, typeDur }); t = go(640, 264, t0 + .45 + typeDur + .3); click(640, 264, t); EV.sym.push({ t: t + .05, to: a.to }); CSYM = a.to;
         if (!BARSS[CSYM][curTF]) { curTF = '1D'; EV.tf.push({ t: t + .05, to: '1D' }); } hold(.35); return; }
-      if (a.do === 'page') { const [x, y] = tabCenter(a.to); const t = go(x, y, Ts); click(x, y, t); EV.page.push({ t: t + .05, to: a.to }); curPage = a.to; hold(.3); return; }
+      if (a.do === 'page') { const [x, y] = tabCenter(a.to); const t = go(x, y, Ts); click(x, y, t); EV.page.push({ t: t + .05, to: a.to }); if (a.to === 'heatmap') EV.heatT0 = t + .05; curPage = a.to; hold(.3); return; }
       if (a.do === 'scroll') { const to = typeof a.to === 'number' ? a.to : (LAY.scrollTo[a.to] ?? 0), dur = a.dur ?? 1.1, from = statsScroll; EV.scrolls.push({ t0: Ts, t1: Ts + dur, from, to }); statsScroll = to; const t = go(640, 380, Ts + .1); hold(dur); return; }
-      if (a.do === 'mark') { const lay = ({ stats: LAY, chain: LAYC, screener: LAYS, record: LAYR })[curPage]; const r = lay && lay.rect(a.target); if (!r) throw new Error('bad mark target ' + a.target + ' on ' + curPage); const sc = curPage === 'stats' ? statsScroll : 0; const cx = r.x + Math.min(r.w, 260) * .5, cy = L.pageY + r.y + r.h / 2 - sc; const t = go(cx, cy, Ts); EV.marks.push({ t0: t, rect: r, scroll: sc, page: curPage, t1: 1e9 }); hold(.3); return; }
+      if (a.do === 'mark') { const lay = isChain(curPage) ? LAYCS[chainKey(curPage)] : ({ stats: LAY, screener: LAYS, record: LAYR, heatmap: LAYH })[curPage]; const r = lay && lay.rect(a.target); if (!r) throw new Error('bad mark target ' + a.target + ' on ' + curPage); const sc = curPage === 'stats' ? statsScroll : 0; const cx = r.x + Math.min(r.w, 260) * .5, cy = L.pageY + r.y + r.h / 2 - sc; const t = go(cx, cy, Ts); EV.marks.push({ t0: t, rect: r, scroll: sc, page: curPage, t1: 1e9 }); hold(.3); return; }
       if (a.do === 'ratio_add') { const bx = LAY.addBox; const cx = bx.x + 120, cy = L.pageY + bx.y + bx.h / 2 - statsScroll; let t = go(cx, cy, Ts); click(cx, cy, t); EV.ratioAdd.push({ t0: t + .1, t1: t + 1.3, label: a.label, value: a.value }); hold(1.3); const r = LAY.rect('ratio:' + a.label); t = go(r.x + 90, L.pageY + r.y + r.h / 2 - statsScroll, cur.t + .35); EV.marks.push({ t0: t, rect: r, scroll: statsScroll, t1: 1e9 }); hold(.3); return; }
       if (a.do === 'overlay') { const bt = id2 => beatT[id2] ? beatT[id2].start : 1e9; const t1 = typeof a.until === 'string' ? bt(a.until) : (a.until ? T0 + a.until : 1e9);
         EV.overlays.push({ t0: Ts, t1, kind: a.kind, title: a.title, steps: (a.steps || a.bullets || []).map(st => ({ ...st, t: bt(st.beat) + st.at })), note: a.note }); go(640, 640, Ts + .3); return; }
@@ -236,15 +238,15 @@ function drawChrome(t, pageId) {
   ctx.fillStyle = TV.frame; ctx.fillRect(0, 0, 1280, L.tabH); ctx.fillStyle = TV.tab; ctx.fillRect(0, L.tabH, 1280, L.barH);
   ['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(20 + i * 20, 18, 6, 0, 7); ctx.fill(); });
   const bs1 = BARSS[SYM_NOW]['1D'], last = bs1[bs1.length - 1], prev = bs1[bs1.length - 2], chg = (last.c / prev.c - 1) * 100;
-  const TT = { chart: `${SYM_NOW} ${fmt(last.c)} ${chg >= 0 ? '▲' : '▼'}${Math.abs(chg).toFixed(2)}%`, chain: `${EP.chain ? EP.chain.symbol : ''} Option chain`, screener: 'Screener · ' + (EP.screener ? EP.screener.short : ''), stats: `${EP.stats ? (EP.stats.symbol || EP.meta.symbol) : ''} Key stats`, record: 'Track record' };
+  const TT = { chart: `${SYM_NOW} ${fmt(last.c)} ${chg >= 0 ? '▲' : '▼'}${Math.abs(chg).toFixed(2)}%`, heatmap: 'Sectors', screener: 'Screener · ' + (EP.screener ? EP.screener.short : ''), stats: `${EP.stats ? (EP.stats.symbol || EP.meta.symbol) : ''} Key stats`, record: 'Track record' };
   TABS.forEach(tb => { const act = tb.id === pageId; ctx.fillStyle = act ? TV.tab : 'transparent'; if (act) { rr(tb.x0, 6, tb.x1 - tb.x0, 31, 8); ctx.fill(); ctx.fillRect(tb.x0, 24, tb.x1 - tb.x0, 13); }
-    ctx.fillStyle = ({ chart: TV.up, chain: '#ff9800', screener: '#ab47bc', stats: TV.blue, record: '#26c6da' })[tb.id] || TV.blue; rr(tb.x0 + 12, 15, 14, 14, 3); ctx.fill();
-    text(TT[tb.id] || tb.id, tb.x0 + 34, 23, FONT(500, 12), act ? '#e8eaed' : '#9aa0a6'); text('✕', tb.x1 - 16, 23, FONT(500, 11), '#9aa0a6', 'center'); });
+    ctx.fillStyle = isChain(tb.id) ? '#ff9800' : ({ chart: TV.up, heatmap: '#ef5350', screener: '#ab47bc', stats: TV.blue, record: '#26c6da' })[tb.id] || TV.blue; rr(tb.x0 + 12, 15, 14, 14, 3); ctx.fill();
+    const tight = TABW < 180; text(isChain(tb.id) ? (tight ? `${chainKey(tb.id)} OI` : `${chainKey(tb.id)} Option chain`) : (tight && tb.id === 'screener' ? 'Screener' : TT[tb.id] || tb.id), tb.x0 + 34, 23, FONT(500, 12), act ? '#e8eaed' : '#9aa0a6'); text('✕', tb.x1 - 16, 23, FONT(500, 11), '#9aa0a6', 'center'); });
   if (EP.sample) text('SAMPLE OPTION DATA', 1262, 18, FONT(800, 11), '#ff6b6b', 'right');
   text('+', 78 + TABS.length * (TABW + 2) + 14, 22, FONT(500, 18), '#9aa0a6', 'center');
   ['←', '→', '⟳'].forEach((s, i) => text(s, 24 + i * 30, L.tabH + 18, FONT(500, 17), i === 1 ? '#5f6368' : '#bdc1c6', 'center'));
   ctx.fillStyle = TV.omni; rr(110, L.tabH + 4, 1060, 28, 14); ctx.fill(); text('🔒', 128, L.tabH + 18, FONT(500, 11), '#9aa0a6', 'center');
-  text('app.investonks.com/' + ({ chart: 'chart/' + SYM_NOW, chain: 'options/' + (EP.chain ? EP.chain.symbol : ''), screener: 'screener', stats: 'stock/' + (EP.stats ? (EP.stats.symbol || '') : ''), record: 'track-record' })[pageId], 144, L.tabH + 18, FONT(500, 13), '#e8eaed');
+  text('app.investonks.com/' + (isChain(pageId) ? 'options/' + chainKey(pageId) : { chart: 'chart/' + SYM_NOW, heatmap: 'sectors', screener: 'screener', stats: 'stock/' + (EP.stats ? (EP.stats.symbol || '') : ''), record: 'track-record' }[pageId]), 144, L.tabH + 18, FONT(500, 13), '#e8eaed');
   ['☆', '⋮'].forEach((s, i) => text(s, 1190 + i * 36, L.tabH + 18, FONT(500, 16), '#bdc1c6', 'center'));
 }
 /* ============ chart page ============ */
@@ -265,7 +267,7 @@ function drawToolbars(t) {
   // top toolbar
   ctx.fillStyle = TV.bg; ctx.fillRect(0, L.pageY, 1280, L.tbH); line(0, L.pageY + L.tbH, 1280, L.pageY + L.tbH, TV.border, 1);
   const cy = L.pageY + L.tbH / 2; ctx.strokeStyle = TV.txt; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(21, cy - 1, 5, 0, 7); ctx.moveTo(25, cy + 3); ctx.lineTo(29, cy + 7); ctx.stroke();
-  text(SYM_NOW, 40, cy, FONT(700, 14), TV.txt); text('+', 100, cy, FONT(500, 18), TV.txt, 'center'); line(114, cy - 10, 114, cy + 10, TV.border, 1);
+  const longSym = SYM_NOW.length > 6; text(SYM_NOW, 40, cy, FONT(700, longSym ? 11.5 : 14), TV.txt); if (!longSym) text('+', 100, cy, FONT(500, 18), TV.txt, 'center'); line(114, cy - 10, 114, cy + 10, TV.border, 1);
   const tf = TF_NOW; Object.entries(TFBTN).forEach(([k, [x0, x1]]) => { if (k === tf) { ctx.fillStyle = 'rgba(41,98,255,.18)'; rr(x0, cy - 13, x1 - x0, 26, 4); ctx.fill(); } text(k, (x0 + x1) / 2, cy, FONT(k === tf ? 700 : 500, 13), k === tf ? '#5b8cff' : TV.txt, 'center'); });
   line(362, cy - 10, 362, cy + 10, TV.border, 1); ctx.save(); ctx.translate(384, cy); ctx.strokeStyle = TV.txt; ctx.lineWidth = 1.5; [-5, 0, 5].forEach((x, i) => { ctx.beginPath(); ctx.moveTo(x, -7 + i); ctx.lineTo(x, 7 - i); ctx.stroke(); ctx.fillStyle = TV.txt; ctx.fillRect(x - 2, -3 + i, 4, 6); }); ctx.restore();
   line(404, cy - 10, 404, cy + 10, TV.border, 1); const mod = EV.indModal.find(m => TIME >= m.t0 && TIME <= m.t1); if (mod) { ctx.fillStyle = TV.border; rr(IND_BTN[0], cy - 13, IND_BTN[1] - IND_BTN[0], 26, 4); ctx.fill(); }
@@ -445,9 +447,9 @@ function drawCaption(t) {
 
 /* ============ option chain / screener / record pages ============ */
 function pageBG(bg) { ctx.fillStyle = bg; ctx.fillRect(0, L.pageY, 1280, L.pageB - L.pageY); }
-function drawMarks(page, t) { EV.marks.forEach(m => { if (m.page !== page || t < m.t0 || t > m.t1) return; const a = Math.min(easeOut((t - m.t0) / .3), 1 - clamp((t - (m.t1 - .15)) / .15)), r = m.rect; ctx.save(); ctx.translate(0, L.pageY); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(255,214,0,.22)'; rr(r.x - 3, r.y - 2, r.w + 6, r.h + 4, 6); ctx.fill(); ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); }); }
-function drawChain(t) {
-  const c = EP.chain; pageBG(TV.bg); ctx.save(); ctx.translate(0, L.pageY); text(`${c.name || c.symbol} · Option chain`, 40, 28, FONT(800, 22), '#fff'); text(`Expiry ${c.expiry}  ·  Spot ${fmt2(c.spot)}`, 1240, 28, FONT(500, 14), TV.mut, 'right');
+function drawMarks(page, t, anyChain) { EV.marks.forEach(m => { if ((anyChain ? !isChain(m.page) || m.page !== pageAtTime(t) : m.page !== page) || t < m.t0 || t > m.t1) return; const a = Math.min(easeOut((t - m.t0) / .3), 1 - clamp((t - (m.t1 - .15)) / .15)), r = m.rect; ctx.save(); ctx.translate(0, L.pageY); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(255,214,0,.22)'; rr(r.x - 3, r.y - 2, r.w + 6, r.h + 4, 6); ctx.fill(); ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); }); }
+function drawChain(t, key) {
+  const c = CHAINS[key], LAYC = LAYCS[key]; pageBG(TV.bg); ctx.save(); ctx.translate(0, L.pageY); text(`${c.name || c.symbol} · Option chain`, 40, 28, FONT(800, 22), '#fff'); text(`Expiry ${c.expiry}  ·  Spot ${fmt2(c.spot)}`, 1240, 28, FONT(500, 14), TV.mut, 'right');
   if (c.sample) { ctx.fillStyle = '#ff6b6b'; rr(560, 12, 160, 24, 5); ctx.fill(); text('SAMPLE DATA', 640, 24, FONT(800, 12), '#fff', 'center'); }
   const tiles = [['pcr', 'PCR (put ÷ call OI)', c.pcr.toFixed(2), '#fff'], ['maxpain', 'Max pain', fmt(c.max_pain), '#ffd24a'], ['callwall', 'Call wall (max call OI)', fmt(c.call_wall), TV.dn], ['putwall', 'Put wall (max put OI)', fmt(c.put_wall), TV.up], ['spot', 'Spot', fmt2(c.spot), '#5b8cff']];
   tiles.forEach(([k, lab, v, col2]) => { const r = LAYC.cells['tile:' + k]; ctx.fillStyle = '#1e222d'; ctx.strokeStyle = TV.border; ctx.lineWidth = 1; rr(r.x, r.y, r.w, r.h, 8); ctx.fill(); ctx.stroke(); text(lab, r.x + 14, r.y + 18, FONT(500, 12), TV.mut); text(v, r.x + 14, r.y + 44, FONT(800, 22), col2); });
@@ -458,7 +460,7 @@ function drawChain(t) {
     text((r.call_oi / 1e5).toFixed(1), 556 - cw - 4 < 200 ? 560 - cw + 6 : 556 - cw - 4, yc, FONT(600, 12), '#fff', 556 - cw - 4 < 200 ? 'left' : 'right'); text((r.put_oi / 1e5).toFixed(1), 724 + pw + 4, yc, FONT(600, 12), '#fff');
     text((r.call_chg >= 0 ? '+' : '') + (r.call_chg / 1e5).toFixed(1), 250, yc, FONT(600, 12), r.call_chg >= 0 ? '#e6e8ee' : TV.dn, 'right'); text((r.put_chg >= 0 ? '+' : '') + (r.put_chg / 1e5).toFixed(1), 1170, yc, FONT(600, 12), r.put_chg >= 0 ? '#e6e8ee' : TV.dn, 'right');
     text(fmt(r.strike), 640, yc, FONT(atm ? 800 : 700, 14), atm ? '#5b8cff' : '#fff', 'center'); });
-  ctx.restore(); drawMarks('chain', t);
+  ctx.restore(); drawMarks('chain', t, true);
 }
 function drawScreener(t) {
   const sc = EP.screener; pageBG(TV.bg); ctx.save(); ctx.translate(0, L.pageY); text(sc.title, 40, 30, FONT(800, 22), '#fff'); let x = 40; (sc.rules || []).forEach(r => { ctx.font = FONT(600, 12); const w = ctx.measureText(r).width + 22; ctx.fillStyle = '#1e222d'; ctx.strokeStyle = '#2962ff'; ctx.lineWidth = 1; rr(x, 52, w, 26, 13); ctx.fill(); ctx.stroke(); text(r, x + 11, 65, FONT(600, 12), '#cfd8ff'); x += w + 10; });
@@ -476,6 +478,18 @@ function drawRecord(t) {
     text(r.ret, 820, yc, FONT(800, 14), r.tone === 'good' ? TV.up : r.tone === 'bad' ? TV.dn : TV.txt, 'right'); ctx.fillStyle = r.tone === 'good' ? 'rgba(8,153,129,.2)' : r.tone === 'bad' ? 'rgba(242,54,69,.2)' : 'rgba(255,255,255,.08)'; ctx.font = FONT(700, 12); const w = ctx.measureText(r.status).width + 18; rr(900, yc - 11, w, 22, 11); ctx.fill(); text(r.status, 909, yc + .5, FONT(700, 12), r.tone === 'good' ? '#5be3c4' : r.tone === 'bad' ? '#ff8a93' : TV.txt); });
   if (rc.note) text(rc.note, 40, 570, FONT(500, 12), TV.mut); ctx.restore(); drawMarks('record', t);
 }
+
+function drawHeat(t) {
+  const h = EP.heatmap; pageBG(TV.bg); ctx.save(); ctx.translate(0, L.pageY); text(h.title, 40, 28, FONT(800, 22), '#fff'); text(h.sub || '', 1240, 28, FONT(500, 13), TV.mut, 'right');
+  text('Sector', 60, 58, FONT(700, 12), TV.mut); text('% change on the day', 700, 58, FONT(700, 12), TV.mut, 'center'); text('5-day', 1090, 58, FONT(700, 12), TV.mut, 'right'); text('vs 20-DMA', 1220, 58, FONT(700, 12), TV.mut, 'right'); line(40, 66, 1240, 66, TV.border, 1);
+  const mx = Math.max(...h.rows.map(r => Math.abs(r.chg)), .5), sc = 300 / mx, ax = 700; line(ax, 70, ax, 74 + h.rows.length * 30, TV.border, 1);
+  h.rows.forEach((r, i) => { const y = 74 + i * 30, yc = y + 14, p = easeOut((t - (EV.heatT0 || 0) - .15 * i) / .5), w = Math.abs(r.chg) * sc * p, up = r.chg >= 0; if (i % 2) { ctx.fillStyle = 'rgba(255,255,255,.03)'; ctx.fillRect(40, y, 1200, 28); }
+    text(r.name, 60, yc, FONT(700, 14), '#fff'); ctx.fillStyle = up ? TV.up : TV.dn; ctx.fillRect(up ? ax : ax - w, y + 5, w, 18); text((r.chg >= 0 ? '+' : '') + r.chg.toFixed(2) + '%', up ? ax + w + 8 : ax - w - 8, yc, FONT(800, 13), up ? TV.up : TV.dn, up ? 'left' : 'right');
+    text((r.chg5 >= 0 ? '+' : '') + r.chg5.toFixed(1) + '%', 1090, yc, FONT(600, 13), r.chg5 >= 0 ? TV.up : TV.dn, 'right'); text((r.vs20 >= 0 ? '+' : '') + r.vs20.toFixed(1) + '%', 1220, yc, FONT(600, 13), r.vs20 >= 0 ? TV.up : TV.dn, 'right'); });
+  const gy = 74 + h.rows.length * 30 + 22; text('Global cues (aligned to the India session)', 40, gy, FONT(700, 13), '#fff'); text(h.cue_note || '', 1240, gy, FONT(500, 12), TV.mut, 'right');
+  const n = h.cues.length, tw = Math.floor((1200 - (n - 1) * 8) / n); h.cues.forEach((c, i) => { const x = 40 + i * (tw + 8), y = gy + 14; ctx.fillStyle = '#1e222d'; ctx.strokeStyle = TV.border; ctx.lineWidth = 1; rr(x, y, tw, 62, 8); ctx.fill(); ctx.stroke(); text(c.name, x + 10, y + 16, FONT(600, 12), TV.mut); text((c.chg >= 0 ? '+' : '') + c.chg.toFixed(2) + '%', x + 10, y + 40, FONT(800, 18), c.chg >= 0 ? TV.up : TV.dn); text(c.when || '', x + tw - 8, y + 16, FONT(500, 10), TV.mut, 'right'); });
+  if (h.note) text(h.note, 40, 568, FONT(500, 11), TV.mut); ctx.restore(); drawMarks('heatmap', t);
+}
 function drawSymModal(t) {
   const m = EV.symModal.find(m => t >= m.t0 && t <= m.t1); if (!m) return; const a = Math.min(easeOut((t - m.t0) / .2), 1 - clamp((t - (m.t1 - .15)) / .15)); const typed = m.to.slice(0, Math.ceil(m.to.length * clamp((t - m.typeT0) / m.typeDur)));
   ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(0, L.pageY, 1280, L.pageB - L.pageY); ctx.fillStyle = '#1e222d'; ctx.strokeStyle = TV.border; rr(400, 150, 480, 190, 8); ctx.fill(); ctx.stroke();
@@ -488,7 +502,8 @@ function render(t) {
   TIME = t; RENDERING = true; SYM_NOW = symAtTime(t); TF_NOW = tfAtTime(t); const pageId = pageAtTime(t); ctx.setTransform(SC, 0, 0, SC, 0, 0); ctx.clearRect(0, 0, 1280, 720); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 1280, 720);
   drawChrome(t, pageId);
   if (pageId === 'stats') { drawStats(t); }
-  else if (pageId === 'chain') { drawChain(t); }
+  else if (isChain(pageId)) { drawChain(t, chainKey(pageId)); }
+  else if (pageId === 'heatmap') { drawHeat(t); }
   else if (pageId === 'screener') { drawScreener(t); }
   else if (pageId === 'record') { drawRecord(t); }
   else { drawToolbars(t); drawGridAxes(); drawBars(t); drawIndicators(t); drawObjects(t); const hv = EV.hovers.find(h => t >= h.t0 && t <= h.t1); const hi = drawCrosshair(t); legend(t, (hi != null && (hv || EV.tools.some(e => t >= e.t0 && t <= e.t1))) ? hi : null); drawIndModal(t); drawSymModal(t); }
